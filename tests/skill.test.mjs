@@ -22,6 +22,11 @@ function history(session, text, isError, nested = false) {
   session.append('turn/start', { turn: 1 })
   session.append('step/start', { turn: 1, step: 1 })
   const user = session.append('user/message', message(text), { surfaceOp: 'append' })
+  session.append('assistant/message', { turn: 1, step: 1, message: { role: 'assistant', content: [
+    { type: 'reasoning', text: 'Run the build.' },
+    { type: 'text', text: 'Building now.' },
+    { type: 'tool-call', id: callId, name: 'bash', arguments: '{"command":"make"}' },
+  ] } }, { surfaceOp: 'append' })
   session.append('tool/call', { turn: 1, step: 1, name: 'bash', callId, arguments: '{"command":"make"}' })
   if (nested) {
     const child = { rootCallId: callId, parentCallId: callId, subCallId: callId + ':ptc:1', name: 'read', arguments: { path: 'fixture.txt' } }
@@ -38,7 +43,7 @@ function history(session, text, isError, nested = false) {
   return user
 }
 
-test('all eight bundled examples run against real synthetic SQLite-backed sessions', { timeout: 15000 }, async () => {
+test('all bundled examples run against real synthetic SQLite-backed sessions', { timeout: 15000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'session-skill-'))
   const socket = join(root, 's.sock')
   const ctx = new Context()
@@ -56,16 +61,16 @@ test('all eight bundled examples run against real synthetic SQLite-backed sessio
     history(second, 'successful build', false)
     const skill = await ctx.skills.get('session-stream')
     const scripts = [...skill.content.matchAll(/```bash\n([\s\S]*?)\n```/g)].map(match => match[1])
-    const env = { ...process.env, DSH_SESSION_STREAM: socket, SESSION: main.id, SECOND_SESSION: second.id, QUERY: '"' + words + '"', TURN: '1', SEQ: String(user.seq) }
+    const env = { ...process.env, DSH_SESSION_STREAM: socket, SESSION: main.id, SECOND_SESSION: second.id, QUERY: '"' + words + '"', TURN: '1', SEQ: String(user.seq), PATTERN: 'COMMAND' }
     const outputs = []
     for (const script of scripts) {
       const { stdout } = await run('bash', ['-c', script], { env, timeout: 5000 })
       // The examples return either one pretty-printed JSON value or compact NDJSON lines.
       outputs.push(stdout.trim().startsWith('[\n') || stdout.trim().startsWith('{\n')
-        ? [JSON.parse(stdout)] : stdout.trim().split('\n').map(line => JSON.parse(line)))
+        ? [JSON.parse(stdout)] : stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line)))
     }
-    assert.equal(outputs.length, 8)
-    const [search, users, failures, calls, raw, around, [rates], [tree]] = outputs
+    assert.equal(outputs.length, 11)
+    const [search, users, failures, calls, raw, around, [rates], [tree], [survey], written, matches] = outputs
     assert.deepEqual(search.map(hit => hit.session_id), [main.id])
     assert.deepEqual(users.map(event => event.content), [user.data.content])
     assert.deepEqual(failures.map(err => [err.name, err.arguments, err.content[0].text]), [
@@ -81,6 +86,11 @@ test('all eight bundled examples run against real synthetic SQLite-backed sessio
     ])
     assert.equal(tree.target, main.id)
     assert.deepEqual(tree.children, [{ id: 'fixture-child', children: [] }])
+    assert.equal(survey.types['tool/call'], 1)
+    assert.deepEqual(survey.user_message_kinds, { user: 1 })
+    assert.deepEqual(written.map(event => event.blocks), [[{ type: 'text', text: 'Building now.' }]])
+    assert.deepEqual(matches.map(hit => hit.type), ['assistant/message', 'tool/call'])
+    assert.ok(matches.every(hit => /command/i.test(hit.excerpt)))
 
     const searchEvents = async (...filters) => {
       const { stdout } = await run('curl', ['-sS', '--fail-with-body', '--unix-socket', socket, '--get',

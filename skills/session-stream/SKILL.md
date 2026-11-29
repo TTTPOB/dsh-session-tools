@@ -25,6 +25,36 @@ Each line is a complete JSON value, including large events. An `error` line or n
 - `tool/call`: `.data.{turn,step,callId,name,arguments}`; `arguments` is a JSON string. Pair with `tool/result` on `.data.message.toolCallId`, not by adjacency. Failure is `.data.message.isError`; inspect `.data.error.reason` when present plus exact `.data.message.content`.
 - `tool/ptc-dispatch-start` and `tool/ptc-dispatch`: `.data.{rootCallId,parentCallId,subCallId,name,arguments}`; nested arguments are already JSON. Completion also includes `.data.{isError,content,error}`. These records are not necessarily shown to the model.
 - `session/title`: `.data.title`; `/sessions` returns the latest folded title. Trace records hold metadata inside `.header`, and child nodes hold it inside `.session.header`.
+- Every text block in `user/message`, `assistant/message` (including `reasoning`), `tool/result`, and `compaction/summary` stores its text in `.text`.
+
+## Common event types
+
+Not every session has every type; recipe 9 counts what a session contains. `/events` hides the two marked types unless `types` names them.
+
+| Group | Types | What they record |
+| --- | --- | --- |
+| Conversation | `user/message`, `assistant/message` | All model input messages, then each model response with `reasoning`, `text`, and `tool-call` blocks |
+| Tools | `tool/call`, `tool/result` | Top-level tool calls and their results, paired by call ID |
+| Code-mode calls | `tool/ptc-dispatch-start`, `tool/ptc-dispatch` | Tool calls made inside a `run_code` program; usually the largest share of events |
+| Loop | `turn/start`, `turn/end`, `step/start`, `step/end` | A turn runs from one input to the final answer; each step is one model request. `.data.turn` and `.data.step` |
+| Background work | `job/registered`, `job/settled` | Background jobs: `.data.{jobId,kind,label,status}` |
+| Agents | `subagent/descriptor`, `agent/inbox/spliced` | Subagent model and label; messages from other agents inserted into the conversation |
+| Context compression | `compaction/start`, `compaction/summary`, `compaction/end`, `compaction/prune` | `.data.summary[]` replaces the events listed in `.data.shadowedSeqs` |
+| Other | `todo/write`, `session/title`, `model/selection`, `request/context`, `approval/policy`, `sandbox/mode` | Todo list, title, model change, context window, policy changes |
+| Prompt copies (hidden) | `request/header`, `system/message` | The full system prompt and tool list, repeated for every request |
+
+## Kinds of `user/message`
+
+`.data.source.kind` tells real input apart from text the harness inserts as a user message. The index includes only the first two rows; use `/events` to read the rest.
+
+| Kind | What it is |
+| --- | --- |
+| `user` | Real user input |
+| `agent-message`, `subagent-settled`, `tool-jobs`, `compact-checkpoint`, `goal`, `user-approval`, `session-reference` | Messages from other agents, a subagent finishing, background job notices, compression summaries, goal changes, approval-policy changes, referenced sessions |
+| `agent-instructions`, `agent-instructions-reminder`, `skill-catalog`, `skill-invocation`, `runtime-context`, `working-directory` | Instruction files, the skill list, loaded skills, session facts, and directory changes |
+| `acp-pressure`, `acp-maintenance`, `ptc-mode`, `ptc-raw-text-reminder`, `skill-reload-reminder`, `tool-call-hint`, `repeat-tool-reminder`, `stream-loop-guard`, `model-selection` | Harness reminders and guards |
+
+Other kinds may appear; treat an unknown kind as harness-inserted, not user input.
 
 ## 1. Find conversations by keyword
 
@@ -156,3 +186,57 @@ curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://local
     {target: .target.header.id, ancestors: [.ancestors[].header.id],
      children: [.descendants[] | child], complete, unresolvedParentId}'
 ```
+
+## 9. Survey what a session contains
+
+```bash
+set -o pipefail
+: "${SESSION:?Set SESSION to the full session ID}"
+curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+  --data-urlencode "session=$SESSION" |
+  jq -n 'reduce inputs as $e ({types: {}, user_message_kinds: {}};
+    .types[$e.type] += 1 |
+    if $e.type == "user/message" then .user_message_kinds[$e.data.source.kind // "none"] += 1 else . end)'
+```
+
+## 10. Read what the model wrote
+
+Prints each response's visible text with its turn and step. Set `REASONING=1` to include reasoning blocks.
+
+```bash
+set -o pipefail
+: "${SESSION:?Set SESSION to the full session ID}"
+curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+  --data-urlencode "session=$SESSION" --data-urlencode 'types=assistant/message' |
+  jq -c --arg reasoning "${REASONING:-0}" '
+    {seq, turn: .data.turn, step: .data.step,
+     blocks: [.data.message.content[]
+       | select(.type == "text" or ($reasoning == "1" and .type == "reasoning"))
+       | {type, text}]}
+    | select(.blocks != [])'
+```
+
+## 11. Search raw text with a regular expression
+
+Searches everything the index leaves out as well: tool-call arguments, injected messages, and long tool results. Each hit shows 120 characters around the first match. `PATTERN` is a jq (Oniguruma) regular expression matched case-insensitively.
+
+```bash
+set -o pipefail
+: "${SESSION:?Set SESSION to the full session ID}" "${PATTERN:?Set PATTERN to a regular expression}"
+curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+  --data-urlencode "session=$SESSION" \
+  --data-urlencode 'types=user/message,assistant/message,tool/call,tool/result,tool/ptc-dispatch' |
+  jq -c --arg re "$PATTERN" '
+    def body: if .type == "tool/call" then .data.arguments
+      elif .type == "tool/ptc-dispatch" then (.data.arguments | tojson) + "\n" + ([.data.content[]?.text // empty] | join("\n"))
+      elif .type == "assistant/message" then [.data.message.content[]
+        | if .type == "tool-call" then .arguments else .text // empty end] | join("\n")
+      elif .type == "user/message" then [.data.content[]?.text // empty] | join("\n")
+      else [.data.message.content[]?.text // empty] | join("\n") end;
+    (body // "") as $text | select($text | test($re; "i")) |
+    ($text | match($re; "i")) as $m |
+    {seq, type, name: (.data.name // null),
+     excerpt: $text[([$m.offset - 60, 0] | max):($m.offset + $m.length + 60)]}'
+```
+
+Add more `session` parameters to search several sessions; each line carries its `session_id`. To limit by time, add `select(.time >= START_MS and .time < END_MS)` at the start of the jq program.
