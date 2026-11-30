@@ -10,7 +10,7 @@
 
 实际使用中，一台运行 Node 24.22.0 的 Host 上，模型对一个会话执行 `/events | jq`：命令 60 秒后被转入后台，最终被终止；之后又反复查询后台任务。同一会话直接写入文件则能完整读完。
 
-缺陷来自 Node 上游 [PR #64987](https://github.com/nodejs/node/pull/64987)（http: coalesce chunked writes during auto-corking），报告见 [nodejs/node#66781](https://github.com/nodejs/node/issues/66781)。修复 [PR #66782](https://github.com/nodejs/node/pull/66782) 已合入 Node main，随 v26.14.0 发布；截至 2026-11-30 未见 v24 回移植。
+缺陷来自 Node 上游 [PR #64987](https://github.com/nodejs/node/pull/64987)（http: coalesce chunked writes during auto-corking），报告见 [nodejs/node#66781](https://github.com/nodejs/node/issues/66781)。修复 [PR #66782](https://github.com/nodejs/node/pull/66782) 已合入 Node main，并列入 v26.14.0 的发布 PR；截至 2026-11-30，v26.14.0 尚未发布，也未见 v24 回移植。
 
 ## 实测
 
