@@ -208,7 +208,8 @@ async function serve(request: IncomingMessage, response: ServerResponse, query: 
   try {
     for await (const item of route(request, query, signal)) {
       signal.throwIfAborted()
-      if (!response.write(JSON.stringify(item) + '\n')) await once(response, 'drain', { signal })
+      // Node 24.22 can omit 'drain' after chunked string writes with multi-byte characters; see ADR 0008.
+      if (!response.write(Buffer.from(JSON.stringify(item) + '\n'))) await once(response, 'drain', { signal })
     }
     response.end()
   } catch (error) {

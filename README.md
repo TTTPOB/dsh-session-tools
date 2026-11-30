@@ -36,7 +36,7 @@ DSH 的只读会话历史接口。Agent 在 Bash 中读取 Unix socket 上的 ND
 
 ```bash
 set -o pipefail
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/sessions \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/sessions \
   --data-urlencode "cwd=$PWD" --data-urlencode limit=10 |
   jq -c '{id: .header.id, title, cwd: .header.cwd}'
 ```
@@ -49,6 +49,6 @@ curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://local
 {"error":{"code":"SESSION_QUERY_SESSION_NOT_FOUND","message":"Sessions not found: some-id"}}
 ```
 
-已发出记录后出错时，插件追加相同格式的错误行并中止传输。**出现 `error` 行或命令非零，结果不完整。** Bash 管道使用 `set -o pipefail`，避免 `jq` 的成功退出掩盖 `curl` 的失败。
+已发出记录后出错时，插件追加相同格式的错误行并中止传输。**出现 `error` 行或命令非零，结果不完整。** Bash 管道使用 `set -o pipefail`，避免 `jq` 的成功退出掩盖 `curl` 的失败；`curl` 加 `--max-time`，传输停住时报错退出，不会一直挂着。
 
 设计与平台验证见 [ADR 0007](<docs/adr/0007-session-stream.md>)。

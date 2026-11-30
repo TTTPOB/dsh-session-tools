@@ -125,6 +125,22 @@ test('backpressure stops reading more batches; disconnect releases the observati
   assert.equal(opened, 1)
 })
 
+test('a slow reader receives every multi-byte event without the stream stalling', { timeout: 20000 }, async t => {
+  // Node 24.22 never emitted 'drain' for chunked string writes containing multi-byte characters.
+  const payload = '会话事件流'.repeat(2000)
+  const events = Array.from({ length: 2000 }, (_, seq) => event(seq, 'assistant/message', { payload }))
+  const socket = await serve(t, queryForHistory({ one: events }))
+  const [response] = await once(get({ socketPath: socket, path: '/events?session=one', agent: false }), 'response')
+  let body = ''
+  for await (const chunk of response.setEncoding('utf8')) {
+    body += chunk
+    await delay(1)
+  }
+  const items = body.trimEnd().split('\n').map(line => JSON.parse(line))
+  assert.equal(items.length, events.length)
+  assert.ok(items.every((item, seq) => item.seq === seq && item.data.payload === payload))
+})
+
 test('before-first and mid-stream provider failures have distinct HTTP framing', async t => {
   const socket = await serve(t, {
     async filterSessions() { return [record('one'), record('broken')] },

@@ -15,7 +15,7 @@ Use exact, full session IDs copied from `/sessions` or `/search` output: some ID
 
 `limit` is a positive integer; leaving it out returns all results, which for a common word can be tens of thousands of lines, so always pass `limit` to `/search` and `/sessions` unless you aggregate the whole stream in `jq`. No cursor is exposed. `types` omitted excludes `request/header` and `system/message`; name either explicitly to include it. Use `--get --data-urlencode` for query strings. Example indexed queries: `"connection refused"`, `timeout OR retry`, `timeout -deprecated`. Index warmup may delay one `/search` request for up to 120 seconds in total. Chinese, Japanese and Korean text matches any contiguous run of characters, so `日本文章` finds `日本文章的结构`. The index omits tool-call events, system-injected user messages (instructions, skill catalog, runtime context and similar reminders) and tool results longer than 10,000 characters; to search those, stream the candidate sessions with `/events` and filter the raw events with `jq`.
 
-Each line is a complete JSON value, including large events. An `error` line or nonzero command exit means the results are incomplete. Before the first row, errors use a non-2xx response and a single `{"error":{"code":"…","message":"…"}}` line; after the first row, the service writes an error line and aborts the transfer. Keep `set -o pipefail` so a successful `jq` does not hide curl's failure. Do not treat a truncated Bash preview as a complete result: reduce, filter, or aggregate inside Bash.
+Each line is a complete JSON value, including large events. An `error` line or nonzero command exit means the results are incomplete. Before the first row, errors use a non-2xx response and a single `{"error":{"code":"…","message":"…"}}` line; after the first row, the service writes an error line and aborts the transfer. Keep `set -o pipefail` so a successful `jq` does not hide curl's failure, and keep `--max-time` so a stalled transfer fails instead of hanging. Do not treat a truncated Bash preview as a complete result: reduce, filter, or aggregate inside Bash.
 
 ## Event fields
 
@@ -62,7 +62,7 @@ Other kinds may appear; treat an unknown kind as harness-inserted, not user inpu
 set -o pipefail
 : "${DSH_SESSION_STREAM:?Load the session-stream skill in a connected DSH Bash}"
 query=${QUERY:-connection refused}
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/search \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/search \
   --data-urlencode "q=$query" --data-urlencode group=session --data-urlencode limit=10 |
   jq -c '{session_id: .header.id, cwd: .header.cwd, bestMatch}'
 ```
@@ -72,7 +72,7 @@ curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://local
 ```bash
 set -o pipefail
 : "${SESSION:?Set SESSION to the full session ID}"
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
   --data-urlencode "session=$SESSION" --data-urlencode 'types=user/message' |
   jq -c 'select(.data.source.kind == "user") | {seq, time, content: .data.content}'
 ```
@@ -82,7 +82,7 @@ curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://local
 ```bash
 set -o pipefail
 : "${SESSION:?Set SESSION to the full session ID}"
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
   --data-urlencode "session=$SESSION" --data-urlencode 'types=tool/call,tool/result,tool/ptc-dispatch' |
   jq -cn '
     foreach inputs as $e ({calls: {}, out: null};
@@ -106,7 +106,7 @@ curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://local
 ```bash
 set -o pipefail
 : "${SESSION:?Set SESSION to the full session ID}" "${TURN:?Set TURN to the turn number}"
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
   --data-urlencode "session=$SESSION" --data-urlencode 'types=turn/start,tool/call,tool/ptc-dispatch-start' |
   jq -cn --argjson turn "$TURN" '
     foreach inputs as $e ({turn: null};
@@ -125,7 +125,7 @@ curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://local
 ```bash
 set -o pipefail
 : "${SESSION:?Set SESSION to the full session ID}" "${SEQ:?Set SEQ to the event sequence}"
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
   --data-urlencode "session=$SESSION" --data-urlencode "after_seq=$((SEQ - 1))" --data-urlencode "until_seq=$SEQ"
 ```
 
@@ -136,13 +136,13 @@ For a prompt/header event, append `--data-urlencode 'types=request/header,system
 ```bash
 set -o pipefail
 query=${QUERY:-connection refused}
-hit=$(curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/search \
+hit=$(curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/search \
   --data-urlencode "q=$query" --data-urlencode group=event --data-urlencode limit=1 |
   jq -ces 'first(.[] | select(has("sessionId")))') || exit 1
 sid=$(jq -er '.sessionId' <<< "$hit") || exit 1
 seq=$(jq -er '.seq' <<< "$hit") || exit 1
 lo=$((seq > 5 ? seq - 6 : -1))
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
   --data-urlencode "session=$sid" --data-urlencode "after_seq=$lo" --data-urlencode "until_seq=$((seq + 5))" |
   jq -c '{seq, type, data}'
 ```
@@ -154,7 +154,7 @@ Set `SESSION` and `SECOND_SESSION` to two different full IDs. Add more `session`
 ```bash
 set -o pipefail
 : "${SESSION:?Set SESSION}" "${SECOND_SESSION:?Set SECOND_SESSION}"
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
   --data-urlencode "session=$SESSION" --data-urlencode "session=$SECOND_SESSION" \
   --data-urlencode 'types=tool/call,tool/result,tool/ptc-dispatch-start,tool/ptc-dispatch' |
   jq -n '
@@ -180,7 +180,7 @@ curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://local
 ```bash
 set -o pipefail
 : "${SESSION:?Set SESSION to the full session ID}"
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/trace \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/trace \
   --data-urlencode "session=$SESSION" |
   jq 'def child: {id: .session.header.id, children: [.descendants[] | child]};
     {target: .target.header.id, ancestors: [.ancestors[].header.id],
@@ -192,7 +192,7 @@ curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://local
 ```bash
 set -o pipefail
 : "${SESSION:?Set SESSION to the full session ID}"
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
   --data-urlencode "session=$SESSION" |
   jq -n 'reduce inputs as $e ({types: {}, user_message_kinds: {}};
     .types[$e.type] += 1 |
@@ -206,7 +206,7 @@ Prints each response's visible text with its turn and step. Set `REASONING=1` to
 ```bash
 set -o pipefail
 : "${SESSION:?Set SESSION to the full session ID}"
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
   --data-urlencode "session=$SESSION" --data-urlencode 'types=assistant/message' |
   jq -c --arg reasoning "${REASONING:-0}" '
     {seq, turn: .data.turn, step: .data.step,
@@ -223,7 +223,7 @@ Searches everything the index leaves out as well: tool-call arguments, injected 
 ```bash
 set -o pipefail
 : "${SESSION:?Set SESSION to the full session ID}" "${PATTERN:?Set PATTERN to a regular expression}"
-curl -sS --fail-with-body --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
   --data-urlencode "session=$SESSION" \
   --data-urlencode 'types=user/message,assistant/message,tool/call,tool/result,tool/ptc-dispatch' |
   jq -c --arg re "$PATTERN" '
