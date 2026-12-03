@@ -11,8 +11,8 @@ ENDPOINT is sessions, search, events or trace. Each name=value becomes one URL-e
 query parameter; repeat a name to pass several values (session=a session=b).
 Prints the raw NDJSON stream; exits with curl's status when the query fails.
 
-Socket: --socket PATH, else $DSH_SESSION_STREAM, else ${DSH_HOME:-$HOME/.dsh}/run/
-session-stream-NAME.sock for --profile NAME, else the only session-stream-*.sock there.
+Socket: --socket PATH, else ${DSH_HOME:-$HOME/.dsh}/run/session-stream-NAME.sock for
+--profile NAME, else $DSH_SESSION_STREAM, else the only session-stream-*.sock socket there.
 EOF
 }
 
@@ -21,9 +21,10 @@ fail() { printf 'dsh-sessions: %s\n' "$1" >&2; exit 2; }
 socket= profile= max_time=300
 while (($#)); do
   case $1 in
-    --socket) (($# > 1)) || fail '--socket needs a path'; socket=$2; shift 2 ;;
-    --profile) (($# > 1)) || fail '--profile needs a name'; profile=$2; shift 2 ;;
-    --max-time) (($# > 1)) || fail '--max-time needs seconds'; max_time=$2; shift 2 ;;
+    # An empty value (often an unset variable) must not fall through to another Host's socket.
+    --socket) [[ -n ${2-} ]] || fail '--socket needs a non-empty path'; socket=$2; shift 2 ;;
+    --profile) [[ -n ${2-} ]] || fail '--profile needs a non-empty name'; profile=$2; shift 2 ;;
+    --max-time) [[ -n ${2-} ]] || fail '--max-time needs seconds'; max_time=$2; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     -*) fail "unknown option: $1 (see --help)" ;;
     *) break ;;
@@ -51,7 +52,10 @@ elif [[ -z $socket && -n ${DSH_SESSION_STREAM:-} ]]; then
 elif [[ -z $socket ]]; then
   run=${DSH_HOME:-$HOME/.dsh}/run
   shopt -s nullglob
-  found=("$run"/session-stream-*.sock)
+  found=()
+  for candidate in "$run"/session-stream-*.sock; do
+    [[ -S $candidate ]] && found+=("$candidate")
+  done
   case ${#found[@]} in
     0) fail "no running session stream here: nothing matches $run/session-stream-*.sock (the DSH Host is not running or dsh-session-tools is not installed)" ;;
     1) socket=${found[0]} ;;
