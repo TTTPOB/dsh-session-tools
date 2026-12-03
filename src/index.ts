@@ -21,6 +21,7 @@ export const Config: Schema<Config> = Schema.object({ socketPath: Schema.string(
 
 const skillRoot = fileURLToPath(new URL('../skills/session-stream/', import.meta.url))
 const skillPath = join(skillRoot, 'SKILL.md')
+const cliPath = fileURLToPath(new URL('../bin/dsh-sessions', import.meta.url))
 const skill = {
   name: 'session-stream',
   description: 'Find and inspect DSH session history, debug tool errors and subagents, and summarize raw session events with curl and jq.',
@@ -39,8 +40,12 @@ export async function* apply(ctx: Context, config: Config) {
   await stream.ready
   yield ctx.shellEnv.register({
     name,
-    variables: { DSH_SESSION_STREAM: { description: 'Unix socket for the DSH session history stream; use the session-stream skill.' } },
-    resolve: execution => execution.agent === undefined || execution.name !== 'bash' ? {} : { DSH_SESSION_STREAM: socketPath },
+    variables: {
+      DSH_SESSION_STREAM: { description: 'Unix socket for the DSH session history stream; use the session-stream skill.' },
+      DSH_SESSION_CLI: { description: 'Command that queries the DSH session history stream; use the session-stream skill.' },
+    },
+    resolve: execution => execution.agent === undefined || execution.name !== 'bash' ? {}
+      : { DSH_SESSION_STREAM: socketPath, DSH_SESSION_CLI: cliPath },
   })
   yield ctx.skills.registerProvider(() => ({
     name,

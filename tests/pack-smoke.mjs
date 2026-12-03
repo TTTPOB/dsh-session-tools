@@ -76,6 +76,12 @@ try {
     assert.match(skill.content, /Read DSH session history/)
     const { stdout } = await run('curl', ['-sS', '--fail-with-body', '--unix-socket', socketPath, 'http://localhost/sessions'])
     assert.deepEqual(JSON.parse(stdout), { header, live: true, persisted: false, title: 'Packaged fixture' })
+    // Executing the packaged CLI directly also proves pack kept its executable mode.
+    const cli = join(dirname(dirname(pluginPath)), 'bin', 'dsh-sessions')
+    const { stdout: viaCli } = await run(cli, ['--socket', socketPath, 'sessions'])
+    assert.equal(viaCli, stdout)
+    const [, remoteLink] = skill.content.match(/\[remote\.md\]\(([^)]+)\)/)
+    assert.match(readFileSync(join(skill.resourceBase.path, remoteLink), 'utf8'), /bash -s --/)
     await ctx.fiber.dispose()
     assert.equal(existsSync(socketPath), false)
   } finally { await ctx.fiber.dispose() }
@@ -85,5 +91,5 @@ try {
     include: ['config-consumer.mts'],
   }))
   execFileSync(process.execPath, [hostRequire.resolve('typescript/bin/tsc'), '-p', 'tsconfig.json'], { cwd: root, stdio: 'inherit' })
-  console.log('Packaged entry, bundled skill, Unix socket, shared peers and strict NodeNext consumer passed.')
+  console.log('Packaged entry, bundled skill, CLI, Unix socket, shared peers and strict NodeNext consumer passed.')
 } finally { rmSync(root, { recursive: true, force: true }) }

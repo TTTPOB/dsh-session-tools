@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Thin client for the DSH session stream: one GET over the Unix socket, raw NDJSON on stdout.
+# Self-contained (bash + curl only) so it also runs on another machine as `bash -s -- ARGS < dsh-sessions`.
+set -u
+
+usage() {
+  cat <<'EOF'
+Usage: dsh-sessions [--socket PATH] [--profile NAME] [--max-time SECONDS] ENDPOINT [name=value ...]
+
+ENDPOINT is sessions, search, events or trace. Each name=value becomes one URL-encoded
+query parameter; repeat a name to pass several values (session=a session=b).
+Prints the raw NDJSON stream; exits with curl's status when the query fails.
+
+Socket: --socket PATH, else $DSH_SESSION_STREAM, else ${DSH_HOME:-$HOME/.dsh}/run/
+session-stream-NAME.sock for --profile NAME, else the only session-stream-*.sock there.
+EOF
+}
+
+fail() { printf 'dsh-sessions: %s\n' "$1" >&2; exit 2; }
+
+socket= profile= max_time=300
+while (($#)); do
+  case $1 in
+    --socket) (($# > 1)) || fail '--socket needs a path'; socket=$2; shift 2 ;;
+    --profile) (($# > 1)) || fail '--profile needs a name'; profile=$2; shift 2 ;;
+    --max-time) (($# > 1)) || fail '--max-time needs seconds'; max_time=$2; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    -*) fail "unknown option: $1 (see --help)" ;;
+    *) break ;;
+  esac
+done
+(($#)) || { usage >&2; exit 2; }
+endpoint=$1
+shift
+case $endpoint in
+  sessions|search|events|trace) ;;
+  *) fail "unknown endpoint: $endpoint (sessions, search, events or trace)" ;;
+esac
+
+params=()
+for arg; do
+  [[ $arg == ?*=* ]] || fail "expected name=value, got: $arg"
+  params+=(--data-urlencode "$arg")
+done
+
+if [[ -z $socket && -n $profile ]]; then
+  # An explicit profile wins over the current Host's socket.
+  socket=${DSH_HOME:-$HOME/.dsh}/run/session-stream-$profile.sock
+elif [[ -z $socket && -n ${DSH_SESSION_STREAM:-} ]]; then
+  socket=$DSH_SESSION_STREAM
+elif [[ -z $socket ]]; then
+  run=${DSH_HOME:-$HOME/.dsh}/run
+  shopt -s nullglob
+  found=("$run"/session-stream-*.sock)
+  case ${#found[@]} in
+    0) fail "no running session stream here: nothing matches $run/session-stream-*.sock (the DSH Host is not running or dsh-session-tools is not installed)" ;;
+    1) socket=${found[0]} ;;
+    *) fail "several session streams in $run; pass --profile NAME: $(printf '\n  %s' "${found[@]}")" ;;
+  esac
+fi
+[[ -S $socket ]] || fail "not a session stream socket: $socket"
+
+exec curl -sS --fail-with-body --max-time "$max_time" --unix-socket "$socket" --get "http://localhost/$endpoint" "${params[@]}"
