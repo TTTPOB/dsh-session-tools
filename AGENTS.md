@@ -15,7 +15,7 @@
 - 保持 Session 和 Query 的 fork 制品与 Host 兼容。未发布 fork 用实际工作树打本地 tarball、在隔离安装中验证；不伪造 Release URL，不把机器本地路径提交进依赖或 lockfile。lockfile 只能由 pnpm 生成。
 - 检查用 `NODE_OPTIONS=--max-old-space-size=4096 pnpm --config.verify-deps-before-run=false check`。测试使用临时 socket 与合成数据；`tests/pack-smoke.mjs` 验证显式安装 peers 的 tarball；`deploy/activate.test.mjs` 验证由 Host 提供 peers 的 profile 布局。
 - 长期分支为 TTTPOB remote `origin/main`；开发和测试用独立分支或 worktree。仅从长期分支上的提交由 GitHub Actions 发布不可变 Release 资产，不上传本地构建。
-- ADR 使用 Nygard 状态；现行协议见 [ADR 0007](<docs/adr/0007-session-stream.md>)。
+- ADR 使用 Nygard 状态；现行协议见 [ADR 0007](<docs/adr/0007-session-stream.md>)，命令行客户端见 [ADR 0009](<docs/adr/0009-session-cli.md>)。
 
 ## 溯源
 
