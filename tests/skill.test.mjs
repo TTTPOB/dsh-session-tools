@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { Context } from '@deepseek-ai/cordis'
 import { createUserMessage, createToolResultMessage } from '@deepseek-ai/dsh-llm'
@@ -14,6 +15,15 @@ import Skills from '@deepseek-ai/dsh-skill'
 import * as plugin from '../dist/index.js'
 
 const run = promisify(execFile)
+const cliPath = fileURLToPath(new URL('../bin/dsh-sessions', import.meta.url))
+// Stand-in for ssh: drop options and the host, then run the joined command string the way a remote login shell
+// would, on a "machine" whose Bash has no DSH_SESSION_STREAM.
+const fakeSsh = `#!/usr/bin/env bash
+while [[ $1 == -* ]]; do [[ $1 == -o ]] && shift; shift; done
+shift
+exec env -u DSH_SESSION_STREAM -u DSH_SESSION_CLI DSH_HOME="$REMOTE_DSH_HOME" bash -c "$*"
+`
+const bashBlocks = markdown => [...markdown.matchAll(/```bash\n([\s\S]*?)\n```/g)].map(match => match[1])
 const words = 'connection refused'
 const transport = { code: 'TRANSPORT', message: 'Connection error.: other side closed (UND_ERR_SOCKET)' }
 const message = text => createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })
@@ -54,7 +64,10 @@ function history(session, text, isError, nested = false) {
 
 test('all bundled examples run against real synthetic SQLite-backed sessions', { timeout: 15000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'session-skill-'))
-  const socket = join(root, 's.sock')
+  const socket = join(root, 'run', 'session-stream-fixture.sock')
+  await mkdir(join(root, 'bin'))
+  await writeFile(join(root, 'bin', 'ssh'), fakeSsh)
+  await chmod(join(root, 'bin', 'ssh'), 0o755)
   const ctx = new Context()
   try {
     ctx.provide('profileContext', { home: root, name: 'fixture' })
@@ -62,24 +75,28 @@ test('all bundled examples run against real synthetic SQLite-backed sessions', {
     await ctx.plugin(SqliteSessionQuery, { path: join(root, 'index.db') })
     await ctx.plugin(ShellEnv, { dshHome: root })
     await ctx.plugin(Skills)
-    await ctx.plugin(plugin, { socketPath: socket })
+    await ctx.plugin(plugin)
     const main = ctx.sessions.create('fixture-main', { meta: { cwd: '/workspace', createdAt: 1 } })
     const second = ctx.sessions.create('fixture-second', { meta: { cwd: '/second', createdAt: 2 } })
     ctx.sessions.create('fixture-child', { meta: { cwd: '/workspace', createdAt: 3, parentSession: main.id, origin: 'subagent' } })
     const user = history(main, words, true, true)
     history(second, 'successful build', false)
     const skill = await ctx.skills.get('session-stream')
-    const scripts = [...skill.content.matchAll(/```bash\n([\s\S]*?)\n```/g)].map(match => match[1])
-    const env = { ...process.env, DSH_SESSION_STREAM: socket, SESSION: main.id, SECOND_SESSION: second.id, QUERY: '"' + words + '"', TURN: '1', SEQ: String(user.seq), PATTERN: 'COMMAND' }
+    const [, remoteLink] = skill.content.match(/\[remote\.md\]\(([^)]+)\)/)
+    const remote = await readFile(join(skill.resourceBase.path, remoteLink), 'utf8')
+    // The remote recipe gets a bare multi-word query so that losing its quoting splits the argument.
+    const scripts = [...bashBlocks(skill.content).map(script => [script]), ...bashBlocks(remote).map(script => [script, { QUERY: words }])]
+    const env = { ...process.env, PATH: join(root, 'bin') + ':' + process.env.PATH, DSH_SESSION_STREAM: socket, DSH_SESSION_CLI: cliPath,
+      HOST: 'fixture-host', REMOTE_DSH_HOME: root, SESSION: main.id, SECOND_SESSION: second.id, QUERY: '"' + words + '"', TURN: '1', SEQ: String(user.seq), PATTERN: 'COMMAND' }
     const outputs = []
-    for (const script of scripts) {
-      const { stdout } = await run('bash', ['-c', script], { env, timeout: 5000 })
+    for (const [script, overrides] of scripts) {
+      const { stdout } = await run('bash', ['-c', script], { env: { ...env, ...overrides }, timeout: 5000 })
       // The examples return either one pretty-printed JSON value or compact NDJSON lines.
       outputs.push(stdout.trim().startsWith('[\n') || stdout.trim().startsWith('{\n')
         ? [JSON.parse(stdout)] : stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line)))
     }
-    assert.equal(outputs.length, 12)
-    const [search, users, failures, calls, raw, around, [rates], [tree], [survey], written, matches, requests] = outputs
+    assert.equal(outputs.length, 14)
+    const [search, users, failures, calls, raw, around, [rates], [tree], [survey], written, matches, requests, rawUsers, remoteSearch] = outputs
     assert.deepEqual(search.map(hit => hit.session_id), [main.id])
     assert.deepEqual(users.map(event => event.content), [user.data.content])
     assert.deepEqual(failures.map(err => [err.name, err.arguments, err.content[0].text]), [
@@ -104,6 +121,8 @@ test('all bundled examples run against real synthetic SQLite-backed sessions', {
       ['assistant/attempt', transport], ['llm/retry', transport], ['turn/end', transport],
     ])
     assert.equal(requests[1].retry, '1/5')
+    assert.deepEqual(rawUsers, users)
+    assert.deepEqual(remoteSearch, search)
 
     const searchEvents = async (...filters) => {
       const { stdout } = await run('curl', ['-sS', '--fail-with-body', '--unix-socket', socket, '--get',
