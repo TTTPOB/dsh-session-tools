@@ -13,7 +13,7 @@ Use exact, full session IDs copied from `/sessions` or `/search` output: some ID
 | `/events` | 1–50 repeated `session` values; optional `types` (comma-separated), `after_seq` (exclusive, min. −1), `until_seq` (inclusive, min. 0) | original event with added `session_id` |
 | `/trace` | exactly one `session` | `target`, `ancestors`, `descendants`, `complete`; `root` or `unresolvedParentId` |
 
-`limit` is a positive integer; leaving it out returns all results, which for a common word can be tens of thousands of lines, so always pass `limit` to `/search` and `/sessions` unless you aggregate the whole stream in `jq`. No cursor is exposed. `types` omitted excludes `request/header` and `system/message`; name either explicitly to include it. Use `--get --data-urlencode` for query strings. Example indexed queries: `"connection refused"`, `timeout OR retry`, `timeout -deprecated`. Index warmup may delay one `/search` request for up to 120 seconds in total. Chinese, Japanese and Korean text matches any contiguous run of characters, so `日本文章` finds `日本文章的结构`. The index omits tool-call events, system-injected user messages (instructions, skill catalog, runtime context and similar reminders) and tool results longer than 10,000 characters; to search those, stream the candidate sessions with `/events` and filter the raw events with `jq`.
+`limit` is a positive integer; leaving it out returns all results, which for a common word can be tens of thousands of lines, so always pass `limit` to `/search` and `/sessions` unless you aggregate the whole stream in `jq`. No cursor is exposed. `types` omitted excludes `request/header` and `system/message`; name either explicitly to include it. Use `--get --data-urlencode` for query strings. Example indexed queries: `"connection refused"`, `timeout OR retry`, `timeout -deprecated`. Index warmup may delay one `/search` request for up to 120 seconds in total. Chinese, Japanese and Korean text matches any contiguous run of characters, so `日本文章` finds `日本文章的结构`. The index omits tool-call events, model request failures (`assistant/attempt`, `llm/retry`), system-injected user messages (instructions, skill catalog, runtime context and similar reminders) and tool results longer than 10,000 characters; to search those, stream the candidate sessions with `/events` and filter the raw events with `jq`.
 
 Each line is a complete JSON value, including large events. An `error` line or nonzero command exit means the results are incomplete. Before the first row, errors use a non-2xx response and a single `{"error":{"code":"…","message":"…"}}` line; after the first row, the service writes an error line and aborts the transfer. Keep `set -o pipefail` so a successful `jq` does not hide curl's failure, and keep `--max-time` so a stalled transfer fails instead of hanging. It limits the whole request, so a read of many large sessions that is still making progress can also hit it; split such reads into smaller batches of sessions. Do not treat a truncated Bash preview as a complete result: reduce, filter, or aggregate inside Bash.
 
@@ -24,6 +24,8 @@ Each line is a complete JSON value, including large events. An `error` line or n
 - `assistant/message`: `.data.turn`, `.data.step`, `.data.message.content[]`; block `type` can be `reasoning`, `text`, or `tool-call`. A `tool-call` block's `.arguments` is a JSON **string**; use `fromjson` to decode, retaining the original on malformed input.
 - `tool/call`: `.data.{turn,step,callId,name,arguments}`; `arguments` is a JSON string. Pair with `tool/result` on `.data.message.toolCallId`, not by adjacency. Failure is `.data.message.isError`; inspect `.data.error.reason` when present plus exact `.data.message.content`.
 - `tool/ptc-dispatch-start` and `tool/ptc-dispatch`: `.data.{rootCallId,parentCallId,subCallId,name,arguments}`; nested arguments are already JSON. Completion also includes `.data.{isError,content,error}`. These records are not necessarily shown to the model.
+- `assistant/attempt`: `.data.{turn,step,stream[]}`; a provider call that ended without an assistant message because it failed, was retried, or was cancelled. The failure sits in the `finish` chunk: `.data.stream[] | select(.type == "chunk" and .chunk.type == "finish") | .chunk.reason`, with `kind: "error"` and `.failure.{code,message}`, for example `TRANSPORT` and `Connection error.: other side closed (UND_ERR_SOCKET)`. An empty `stream` carries no failure detail.
+- `llm/retry`: `.data.{retryId,turn,step,provider,mode,retry,maxRetries,delayMs,failure}`, written when a retry is scheduled and before its wait; `llm/retry-started` follows when the retry request begins. It records scheduling, not the outcome: a later `assistant/message` for the same turn and step means the retry succeeded, and `turn/end` with `.data.reason.kind == "error"` means the turn failed.
 - `session/title`: `.data.title`; `/sessions` returns the latest folded title. Trace records hold metadata inside `.header`, and child nodes hold it inside `.session.header`.
 - Every text block in `user/message`, `assistant/message` (including `reasoning`), `tool/result`, and `compaction/summary` stores its text in `.text`.
 
@@ -35,6 +37,7 @@ Not every session has every type; recipe 9 counts what a session contains. `/eve
 | --- | --- | --- |
 | Conversation | `user/message`, `assistant/message` | All model input messages, then each model response with `reasoning`, `text`, and `tool-call` blocks |
 | Tools | `tool/call`, `tool/result` | Top-level tool calls and their results, paired by call ID |
+| Model requests | `assistant/attempt`, `llm/retry`, `llm/retry-started` | Provider calls that failed or were cancelled, and the retries scheduled after them. Errors from the model's own provider requests, such as `UND_ERR_SOCKET`, appear only here and in `turn/end`, not in tool results; see recipe 12 |
 | Code-mode calls | `tool/ptc-dispatch-start`, `tool/ptc-dispatch` | Tool calls made inside a `run_code` program; usually the largest share of events |
 | Loop | `turn/start`, `turn/end`, `step/start`, `step/end` | A turn runs from one input to the final answer; each step is one model request. `.data.turn` and `.data.step` |
 | Background work | `job/registered`, `job/settled` | Background jobs: `.data.{jobId,kind,label,status}` |
@@ -240,3 +243,25 @@ curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --g
 ```
 
 Add more `session` parameters to search several sessions; each line carries its `session_id`. To limit by time, add `select(.time >= START_MS and .time < END_MS)` at the start of the jq program.
+
+## 12. Find model request failures and retries
+
+Lists failed provider calls, scheduled retries, and turns that ended in error, with the UTC second of each event for matching against provider or gateway logs.
+
+```bash
+set -o pipefail
+: "${SESSION:?Set SESSION to the full session ID}"
+curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/events \
+  --data-urlencode "session=$SESSION" --data-urlencode 'types=assistant/attempt,llm/retry,turn/end' |
+  jq -c '
+    {seq, type, at: (.time / 1000 | floor | todate), turn: .data.turn, step: .data.step} +
+    if .type == "assistant/attempt" then
+      {failure: ([.data.stream[] | select(.type == "chunk" and .chunk.type == "finish") | .chunk.reason.failure] | first)}
+    elif .type == "llm/retry" then
+      {provider: .data.provider, retry: "\(.data.retry)/\(.data.maxRetries)", delayMs: (.data.delayMs | floor), failure: .data.failure}
+    elif .data.reason.kind == "error" then
+      {failure: .data.reason.error}
+    else empty end'
+```
+
+Add more `session` parameters to cover several sessions; each line carries its `session_id`. An `assistant/attempt` with `failure: null` has no finish chunk, so the event does not record why it ended.
