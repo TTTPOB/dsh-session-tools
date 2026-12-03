@@ -121,6 +121,8 @@ test('all bundled examples run against real synthetic SQLite-backed sessions', {
       ['assistant/attempt', transport], ['llm/retry', transport], ['turn/end', transport],
     ])
     assert.equal(requests[1].retry, '1/5')
+    // Both recipes accept several sessions, so every row must say which session it came from.
+    for (const rows of [matches, requests]) assert.ok(rows.every(row => row.session_id === main.id))
     assert.deepEqual(rawUsers, users)
     assert.deepEqual(remoteSearch, search)
 

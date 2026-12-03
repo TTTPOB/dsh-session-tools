@@ -230,7 +230,7 @@ set -o pipefail
       else [.data.message.content[]?.text // empty] | join("\n") end;
     (body // "") as $text | select($text | test($re; "i")) |
     ($text | match($re; "i")) as $m |
-    {seq, type, name: (.data.name // null),
+    {session_id, seq, type, name: (.data.name // null),
      excerpt: $text[([$m.offset - 60, 0] | max):($m.offset + $m.length + 60)]}'
 ```
 
@@ -245,7 +245,7 @@ set -o pipefail
 : "${SESSION:?Set SESSION to the full session ID}"
 "$DSH_SESSION_CLI" events "session=$SESSION" types=assistant/attempt,llm/retry,turn/end |
   jq -c '
-    {seq, type, at: (.time / 1000 | floor | todate), turn: .data.turn, step: .data.step} +
+    {session_id, seq, type, at: (.time / 1000 | floor | todate), turn: .data.turn, step: .data.step} +
     if .type == "assistant/attempt" then
       {failure: ([.data.stream[] | select(.type == "chunk" and .chunk.type == "finish") | .chunk.reason.failure] | first)}
     elif .type == "llm/retry" then
