@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-tools",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "description": "Private Unix socket and bash skill for DSH session history",
   "type": "module",
   "main": "dist/index.js",
