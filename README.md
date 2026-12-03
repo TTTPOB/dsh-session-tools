@@ -1,6 +1,6 @@
 # dsh-session-tools
 
-DSH 的只读会话历史接口。Agent 在 Bash 中读取 Unix socket 上的 NDJSON，再用 `jq` 筛选或统计；插件不注册会话工具。使用随包提供的 [session-stream skill](<skills/session-stream/SKILL.md>)获取八个可直接运行的例子。
+DSH 的只读会话历史接口。Agent 在 Bash 中用随包的 `dsh-sessions` 命令读取 Unix socket 上的 NDJSON，再用 `jq` 筛选或统计；插件不注册会话工具。使用随包提供的 [session-stream skill](<skills/session-stream/SKILL.md>)获取可直接运行的例子。
 
 ## 配置
 
@@ -21,7 +21,7 @@ DSH 的只读会话历史接口。Agent 在 Bash 中读取 Unix socket 上的 ND
 
 ## 接口
 
-在 Agent 的 Bash 中，`DSH_SESSION_STREAM` 指向该 socket。用 `--get --data-urlencode` 传查询参数；会话 ID 从 `/sessions` 或 `/search` 的结果中原样复制：有的以 `session-` 开头，有的是裸 UUID，不要增删前缀。每行一个 JSON 值，内部翻页，不暴露 cursor。默认搜索当前 Host provider 可见的全库。
+在 Agent 的 Bash 中，`DSH_SESSION_STREAM` 指向该 socket，`DSH_SESSION_CLI` 指向随包的 `bin/dsh-sessions`。命令形式为 `"$DSH_SESSION_CLI" [--socket PATH] [--profile NAME] [--max-time 秒] <sessions|search|events|trace> [name=value ...]`：每个 `name=value` 变成一个 URL 编码的查询参数，同名可重复；输出原样是下表的 NDJSON。它只是 `curl` 的薄封装，不读 SQLite 或会话文件；也可以直接用 `curl --get --data-urlencode` 访问 socket。会话 ID 从 `/sessions` 或 `/search` 的结果中原样复制：有的以 `session-` 开头，有的是裸 UUID，不要增删前缀。每行一个 JSON 值，内部翻页，不暴露 cursor。默认搜索当前 Host provider 可见的全库。
 
 | GET | 参数 | 响应行 |
 | --- | --- | --- |
@@ -36,10 +36,24 @@ DSH 的只读会话历史接口。Agent 在 Bash 中读取 Unix socket 上的 ND
 
 ```bash
 set -o pipefail
+"$DSH_SESSION_CLI" sessions "cwd=$PWD" limit=10 | jq -c '{id: .header.id, title, cwd: .header.cwd}'
+# Equivalent raw request:
 curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --get http://localhost/sessions \
-  --data-urlencode "cwd=$PWD" --data-urlencode limit=10 |
-  jq -c '{id: .header.id, title, cwd: .header.cwd}'
+  --data-urlencode "cwd=$PWD" --data-urlencode limit=10
 ```
+
+Socket 的选择顺序：`--socket`；`--profile NAME` 对应 `${DSH_HOME:-$HOME/.dsh}/run/session-stream-NAME.sock`；`DSH_SESSION_STREAM`；最后在 `${DSH_HOME:-$HOME/.dsh}/run/` 下找 `session-stream-*.sock`，恰好一个时使用，多个时列出并要求 `--profile`，没有时报错（Host 未运行或未安装本插件）。查询失败时命令以 curl 的非零状态退出；参数或 socket 有问题时以状态 2 退出。
+
+### 远端机器
+
+脚本自包含，只需要 `bash` 和 `curl`。查询另一台机器的会话时，把它经 ssh 交给远端的 `bash -s`，连接远端 Host 自己的 socket，覆盖远端的索引搜索和实时会话；远端不安装、不写入任何文件：
+
+```bash
+ssh -T -o BatchMode=yes -o ConnectTimeout=10 -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no nas \
+  bash -s -- "$(printf '%q ' search 'q=connection refused' group=session limit=5)" < "$DSH_SESSION_CLI"
+```
+
+ssh 把参数拼成一个字符串交给远端 shell，所以参数要先经 `printf '%q '` 转义。远端 Bash 没有 `DSH_SESSION_STREAM`，按上面的顺序自动发现 socket。完整说明见 skill 的 [remote.md](<skills/session-stream/remote.md>)。
 
 ### 错误
 
@@ -49,6 +63,6 @@ curl -sS --fail-with-body --max-time 300 --unix-socket "$DSH_SESSION_STREAM" --g
 {"error":{"code":"SESSION_QUERY_SESSION_NOT_FOUND","message":"Sessions not found: some-id"}}
 ```
 
-已发出记录后出错时，插件追加相同格式的错误行并中止传输。**出现 `error` 行或命令非零，结果不完整。** Bash 管道使用 `set -o pipefail`，避免 `jq` 的成功退出掩盖 `curl` 的失败；`curl` 加 `--max-time`，传输停住时报错退出，不会一直挂着。
+已发出记录后出错时，插件追加相同格式的错误行并中止传输。**出现 `error` 行或命令非零，结果不完整。** `dsh-sessions` 把错误行原样输出到 stdout，并以 curl 的非零状态退出。Bash 管道使用 `set -o pipefail`，避免 `jq` 的成功退出掩盖查询失败；`--max-time`（默认 300 秒）让停住的传输报错退出，不会一直挂着。
 
-设计与平台验证见 [ADR 0007](<docs/adr/0007-session-stream.md>)。
+设计与平台验证见 [ADR 0007](<docs/adr/0007-session-stream.md>)，命令行封装见 [ADR 0009](<docs/adr/0009-session-cli.md>)。
