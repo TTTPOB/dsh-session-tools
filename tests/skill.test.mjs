@@ -15,6 +15,7 @@ import * as plugin from '../dist/index.js'
 
 const run = promisify(execFile)
 const words = 'connection refused'
+const transport = { code: 'TRANSPORT', message: 'Connection error.: other side closed (UND_ERR_SOCKET)' }
 const message = text => createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })
 
 function history(session, text, isError, nested = false) {
@@ -22,6 +23,14 @@ function history(session, text, isError, nested = false) {
   session.append('turn/start', { turn: 1 })
   session.append('step/start', { turn: 1, step: 1 })
   const user = session.append('user/message', message(text), { surfaceOp: 'append' })
+  if (isError) {
+    session.append('assistant/attempt', { turn: 1, step: 1, stream: [
+      { type: 'chunk', time: 5, chunk: { type: 'finish', reason: { kind: 'error', failure: transport } } },
+    ] })
+    session.append('llm/retry', { retryId: 'retry-1', turn: 1, step: 1, provider: 'fixture', mode: 'normal',
+      retry: 1, maxRetries: 5, delayMs: 477.8, failure: transport })
+    session.append('llm/retry-started', { retryId: 'retry-1', turn: 1, step: 1, retry: 1 })
+  }
   session.append('assistant/message', { turn: 1, step: 1, message: { role: 'assistant', content: [
     { type: 'reasoning', text: 'Run the build.' },
     { type: 'text', text: 'Building now.' },
@@ -39,7 +48,7 @@ function history(session, text, isError, nested = false) {
     ...(isError ? { error: { name: 'ToolError', code: 'BUILD_ERROR', reason: 'make failed' } } : {}),
   }, { surfaceOp: 'append' })
   session.append('step/end', { turn: 1, step: 1 })
-  session.append('turn/end', { turn: 1, reason: 'completed' })
+  session.append('turn/end', { turn: 1, reason: isError ? { kind: 'error', error: transport } : { kind: 'completed' } })
   return user
 }
 
@@ -69,8 +78,8 @@ test('all bundled examples run against real synthetic SQLite-backed sessions', {
       outputs.push(stdout.trim().startsWith('[\n') || stdout.trim().startsWith('{\n')
         ? [JSON.parse(stdout)] : stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line)))
     }
-    assert.equal(outputs.length, 11)
-    const [search, users, failures, calls, raw, around, [rates], [tree], [survey], written, matches] = outputs
+    assert.equal(outputs.length, 12)
+    const [search, users, failures, calls, raw, around, [rates], [tree], [survey], written, matches, requests] = outputs
     assert.deepEqual(search.map(hit => hit.session_id), [main.id])
     assert.deepEqual(users.map(event => event.content), [user.data.content])
     assert.deepEqual(failures.map(err => [err.name, err.arguments, err.content[0].text]), [
@@ -91,6 +100,10 @@ test('all bundled examples run against real synthetic SQLite-backed sessions', {
     assert.deepEqual(written.map(event => event.blocks), [[{ type: 'text', text: 'Building now.' }]])
     assert.deepEqual(matches.map(hit => hit.type), ['assistant/message', 'tool/call'])
     assert.ok(matches.every(hit => /command/i.test(hit.excerpt)))
+    assert.deepEqual(requests.map(row => [row.type, row.failure]), [
+      ['assistant/attempt', transport], ['llm/retry', transport], ['turn/end', transport],
+    ])
+    assert.equal(requests[1].retry, '1/5')
 
     const searchEvents = async (...filters) => {
       const { stdout } = await run('curl', ['-sS', '--fail-with-body', '--unix-socket', socket, '--get',
