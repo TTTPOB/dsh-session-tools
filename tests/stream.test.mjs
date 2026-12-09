@@ -177,6 +177,33 @@ test('session list pages internally, pushes cwd into the provider and joins each
   assert.equal(trace.items[0].target.header.parentSession, trace.items[0].ancestors[0].header.id)
 })
 
+test('session list by ID pushes the ID filter into the provider and rejects unknown IDs before listing', async t => {
+  const records = [record('a', '/one'), record('b', '/two'), record('c', '/one')]
+  let paged = 0
+  const socket = await serve(t, {
+    async filterSessions([{ values }]) { return records.filter(r => values.includes(r.header.id)) },
+    async pageSessions({ filters, limit }) {
+      paged++
+      let items = records
+      for (const filter of filters) {
+        items = items.filter(r => filter.values.includes(filter.kind === 'id' ? r.header.id : r.header.cwd))
+      }
+      return { items: items.slice(0, limit) }
+    },
+    async readTitleSnapshots(ids) { return ids.map(sessionId => ({ sessionId, status: 'fulfilled', value: { title: { title: `T-${sessionId}` } } })) },
+  })
+  const listed = await request(socket, '/sessions?session=c&session=a')
+  assert.deepEqual(listed.items.map(x => [x.header.id, x.title]), [['a', 'T-a'], ['c', 'T-c']])
+  const scoped = await request(socket, '/sessions?session=a&session=b&cwd=%2Ftwo')
+  assert.deepEqual(scoped.items.map(x => x.header.id), ['b'])
+  paged = 0
+  assert.deepEqual(await request(socket, '/sessions?session=a&session=missing'), {
+    status: 404, completed: true, items: [{ error: { code: 'SESSION_QUERY_SESSION_NOT_FOUND', message: 'Sessions not found: missing' } }],
+  })
+  assert.equal(paged, 0)
+  assert.equal((await request(socket, '/sessions?session=')).status, 400)
+})
+
 test('search waits on index warmup then streams ranked pages with exact provider filters', async t => {
   let calls = 0
   const ready = { header: { id: 'one' }, bestMatch: { seq: 9, snippet: 'the first ranked event' } }

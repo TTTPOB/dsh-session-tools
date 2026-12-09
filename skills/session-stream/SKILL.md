@@ -2,7 +2,7 @@
 
 Use this skill to find prior conversations, inspect full events or tool errors, trace subagents, or compute statistics. Query from Bash with `"$DSH_SESSION_CLI"` and filter its raw NDJSON output with `jq`. Avoid opening or decompressing session files directly. If indexed search reports an error, surface it instead of scanning logs to replace the search.
 
-Use exact, full session IDs copied from `sessions` or `search` output: some IDs start with `session-` and some are bare UUIDs, so never add or strip the prefix. The stream reads the current Host's session corpus. Default scope is all projects. To stay within a project, pass its exact absolute session `cwd` to `sessions` or `search`; or use IDs already known to belong to the project. If `$DSH_SESSION_CLI` is absent, Bash is not connected to an active session stream; report that rather than guessing a socket path. This API reads one cut per session, not a continuous tail. To query sessions on another machine over ssh, read [remote.md](remote.md).
+Use exact, full session IDs: some start with `session-` and some are bare UUIDs, so never add or strip the prefix. A full ID you already have, from the user or an earlier result, goes straight into `session=ID` on any endpoint; do not list sessions to look it up. To read its title, `cwd`, parent or live state, use recipe 13. The stream reads the current Host's session corpus. Default scope is all projects. To stay within a project, pass its exact absolute session `cwd` to `sessions` or `search`; or use IDs already known to belong to the project. If `$DSH_SESSION_CLI` is absent, Bash is not connected to an active session stream; report that rather than guessing a socket path. This API reads one cut per session, not a continuous tail. To query sessions on another machine over ssh, read [remote.md](remote.md).
 
 ## Command
 
@@ -12,12 +12,12 @@ Use exact, full session IDs copied from `sessions` or `search` output: some IDs 
 
 | Endpoint | Parameters | One NDJSON line |
 | --- | --- | --- |
-| `sessions` | optional `cwd`, `limit` | `header` (`id`, `cwd`, `parentSession` and other metadata), `title` (string or `null`), `live`, `persisted` |
+| `sessions` | optional up to 50 repeated `session`, `cwd`, `limit` | `header` (`id`, `cwd`, `parentSession` and other metadata), `title` (string or `null`), `live`, `persisted` |
 | `search` | required `q`, `group=session` or `group=event`; optional up to 50 repeated `session`, `cwd`, `limit` | session hit (`header`, `bestMatch`) or event hit (`sessionId`, `session`, `seq`, `type`, `snippet` and other index fields) |
 | `events` | 1–50 repeated `session` values; optional `types` (comma-separated), `after_seq` (exclusive, min. −1), `until_seq` (inclusive, min. 0) | original event with added `session_id` |
 | `trace` | exactly one `session` | `target`, `ancestors`, `descendants`, `complete`; `root` or `unresolvedParentId` |
 
-`limit` is a positive integer; leaving it out returns all results, which for a common word can be tens of thousands of lines, so always pass `limit` to `search` and `sessions` unless you aggregate the whole stream in `jq`. No cursor is exposed. `types` omitted excludes `request/header` and `system/message`; name either explicitly to include it. Example indexed queries: `"connection refused"`, `timeout OR retry`, `timeout -deprecated`. Index warmup may delay one `search` request for up to 120 seconds in total. Chinese, Japanese and Korean text matches any contiguous run of characters, so `日本文章` finds `日本文章的结构`. The index omits tool-call events, model request failures (`assistant/attempt`, `llm/retry`), system-injected user messages (instructions, skill catalog, runtime context and similar reminders) and tool results longer than 10,000 characters; to search those, stream the candidate sessions with `events` and filter the raw events with `jq`.
+`limit` is a positive integer; leaving it out returns all results, which for a common word can be tens of thousands of lines, so always pass `limit` to `search` and `sessions` unless you aggregate the whole stream in `jq`. Without `session`, `sessions` lists newest first and takes longer the more rows it returns; a few hundred rows can take close to a minute. Pass `session` for known IDs, `cwd` to narrow to a project, and `trace` to find children. No cursor is exposed. `types` omitted excludes `request/header` and `system/message`; name either explicitly to include it. Example indexed queries: `"connection refused"`, `timeout OR retry`, `timeout -deprecated`. Index warmup may delay one `search` request for up to 120 seconds in total. Chinese, Japanese and Korean text matches any contiguous run of characters, so `日本文章` finds `日本文章的结构`. The index omits tool-call events, model request failures (`assistant/attempt`, `llm/retry`), system-injected user messages (instructions, skill catalog, runtime context and similar reminders) and tool results longer than 10,000 characters; to search those, stream the candidate sessions with `events` and filter the raw events with `jq`.
 
 Each line is a complete JSON value, including large events. An `error` line or nonzero command exit means the results are incomplete. Before the first row, errors use a non-2xx response and a single `{"error":{"code":"…","message":"…"}}` line; after the first row, the service writes an error line and aborts the transfer. Keep `set -o pipefail` so a successful `jq` does not hide the command's failure. `--max-time` makes a stalled transfer fail instead of hanging. It limits the whole request, so a read of many large sessions that is still making progress can also hit it; split such reads into smaller batches of sessions. Do not treat a truncated Bash preview as a complete result: reduce, filter, or aggregate inside Bash.
 
@@ -256,6 +256,17 @@ set -o pipefail
 ```
 
 Add more `session` parameters to cover several sessions; each line carries its `session_id`. An `assistant/attempt` with `failure: null` has no finish chunk, so the event does not record why it ended.
+
+## 13. Read metadata for known sessions
+
+Prints the title, directory, parent and state of sessions whose full IDs you already have, without listing every session. Repeat `session` for up to 50 IDs; an unknown ID fails the whole request with `SESSION_QUERY_SESSION_NOT_FOUND`.
+
+```bash
+set -o pipefail
+: "${SESSION:?Set SESSION to the full session ID}"
+"$DSH_SESSION_CLI" sessions "session=$SESSION" |
+  jq -c '{id: .header.id, title, cwd: .header.cwd, parent: .header.parentSession, createdAt: .header.createdAt, live, persisted}'
+```
 
 ## Raw protocol
 

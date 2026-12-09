@@ -95,8 +95,8 @@ test('all bundled examples run against real synthetic SQLite-backed sessions', {
       outputs.push(stdout.trim().startsWith('[\n') || stdout.trim().startsWith('{\n')
         ? [JSON.parse(stdout)] : stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line)))
     }
-    assert.equal(outputs.length, 14)
-    const [search, users, failures, calls, raw, around, [rates], [tree], [survey], written, matches, requests, rawUsers, remoteSearch] = outputs
+    assert.equal(outputs.length, 15)
+    const [search, users, failures, calls, raw, around, [rates], [tree], [survey], written, matches, requests, known, rawUsers, remoteSearch] = outputs
     assert.deepEqual(search.map(hit => hit.session_id), [main.id])
     assert.deepEqual(users.map(event => event.content), [user.data.content])
     assert.deepEqual(failures.map(err => [err.name, err.arguments, err.content[0].text]), [
@@ -121,6 +121,7 @@ test('all bundled examples run against real synthetic SQLite-backed sessions', {
       ['assistant/attempt', transport], ['llm/retry', transport], ['turn/end', transport],
     ])
     assert.equal(requests[1].retry, '1/5')
+    assert.deepEqual(known.map(row => [row.id, row.cwd]), [[main.id, '/workspace']])
     // Both recipes accept several sessions, so every row must say which session it came from.
     for (const rows of [matches, requests]) assert.ok(rows.every(row => row.session_id === main.id))
     assert.deepEqual(rawUsers, users)

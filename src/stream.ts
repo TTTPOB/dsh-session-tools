@@ -72,9 +72,12 @@ async function requireSessions(query: Query, ids: readonly SessionId[], signal: 
 }
 
 async function* listSessions(query: Query, params: URLSearchParams, signal: AbortSignal) {
-  options(params, ['cwd', 'limit'])
+  options(params, ['session', 'cwd', 'limit'], 'session')
+  const ids = sessionIds(params, 0, 50)
   let remaining = integer(params, 'limit', 1, Infinity)
   const filters = cwdFilters(params)
+  if (ids.length > 0) filters.push({ kind: 'id', values: ids })
+  await requireSessions(query, ids, signal)
   let cursor
   do {
     signal.throwIfAborted()
