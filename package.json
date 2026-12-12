@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-tools",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Private Unix socket and bash skill for DSH session history",
   "type": "module",
   "main": "dist/index.js",
@@ -21,28 +21,32 @@
     "check": "pnpm build && pnpm test"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "4.1.0",
-    "@deepseek-ai/dsh-app-boot": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-session": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-session-query": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-shell-env": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-skill": "0.2.2-rc.5"
+    "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/dsh-app-boot": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-session": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-session-query": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-shell-env": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-skill": "0.3.0-rc.1"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.1.0",
-    "@deepseek-ai/cordis-plugin-include": "1.1.0",
-    "@deepseek-ai/cordis-plugin-loader": "1.1.0",
-    "@deepseek-ai/dsh-app-boot": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-bash-local": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-session": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-session-persistence-jsonl": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-session-query": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-session-query-sqlite": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-shell-env": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-skill": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-subprocess-local": "0.2.2-rc.5",
-    "@deepseek-ai/dsh-tool-bash": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-session-store": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-agent-loop-testkit": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-session-projection": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-session-data-persisted": "0.3.0-rc.1",
+    "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/cordis-plugin-include": "1.2.0",
+    "@deepseek-ai/cordis-plugin-loader": "1.2.0",
+    "@deepseek-ai/dsh-app-boot": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-bash-local": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-session": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-session-persistence-jsonl": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-session-query": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-session-query-sqlite": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-shell-env": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-skill": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-subprocess-local": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-tool-bash": "0.3.0-rc.1",
     "@types/node": "^26.6.3",
     "typescript": "^6.0.3"
   },
@@ -54,9 +58,9 @@
     }
   },
   "engines": {
-    "node": ">=24.9"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "3.19.0"
+    "@deepseek-ai/schemastery": "3.20.0"
   }
 }

@@ -10,14 +10,15 @@ import { promisify } from 'node:util'
 const source = dirname(dirname(fileURLToPath(import.meta.url)))
 const manifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
 const release = JSON.parse(readFileSync(join(source, '.github/release-dependencies.json'), 'utf8'))
-const forkNames = ['@deepseek-ai/dsh-session', '@deepseek-ai/dsh-session-query']
-const localTarballs = { '@deepseek-ai/dsh-session': process.env.DSH_SESSION_TARBALL, '@deepseek-ai/dsh-session-query': process.env.DSH_QUERY_TARBALL }
+const forkNames = ['@deepseek-ai/dsh-session-store', '@deepseek-ai/dsh-session-query']
+const localTarballs = { '@deepseek-ai/dsh-session-store': process.env.DSH_SESSION_STORE_TARBALL, '@deepseek-ai/dsh-session-query': process.env.DSH_QUERY_TARBALL }
 const overrides = Object.fromEntries(forkNames.map(name => {
   const asset = localTarballs[name]
   if (asset !== undefined) {
     assert.ok(asset.startsWith('/') && asset.endsWith('.tgz') && existsSync(asset), `absolute local tarball for ${name}`)
     return [name, 'file:' + asset]
   }
+  assert.ok(release.dependencies[name].source, 'A verified fork asset is required for ' + name)
   return [name, release.dependencies[name].source]
 }))
 
@@ -39,7 +40,7 @@ try {
     ...Object.entries(manifest.peerDependencies).filter(([name]) => !forkNames.includes(name)).map(([name, version]) => `${name}@${version}`),
     ...forkNames.map(name => name + '@' + overrides[name]),
     ...['agent', 'brand', 'error', 'home-paths', 'http-proxy', 'llm', 'ptc-runtime', 'sandbox', 'sandbox-policy',
-      'scope', 'session-persistence', 'session-title', 'shell', 'subprocess', 'system-prompt', 'tool-todo',
+      'scope', 'session-data', 'session-projection', 'session-persistence', 'session-title', 'shell', 'subprocess', 'system-prompt', 'tool-todo',
       'tools', 'user-approval'].map(x => '@deepseek-ai/dsh-' + x + '@' + release.baseline),
   )
   const hostRequire = createRequire(join(root, 'package.json'))

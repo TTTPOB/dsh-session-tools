@@ -7,8 +7,11 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { Context } from '@deepseek-ai/cordis'
+import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { createUserMessage, createToolResultMessage } from '@deepseek-ai/dsh-llm'
-import SessionStore from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import SessionData from '@deepseek-ai/dsh-session-data-persisted'
+import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import SqliteSessionQuery from '@deepseek-ai/dsh-session-query-sqlite'
 import * as ShellEnv from '@deepseek-ai/dsh-shell-env'
 import Skills from '@deepseek-ai/dsh-skill'
@@ -72,13 +75,15 @@ test('all bundled examples run against real synthetic SQLite-backed sessions', {
   try {
     ctx.provide('profileContext', { home: root, name: 'fixture' })
     await ctx.plugin(SessionStore)
+    await ctx.plugin(SessionData)
+    await ctx.plugin(SessionProjections)
     await ctx.plugin(SqliteSessionQuery, { path: join(root, 'index.db') })
     await ctx.plugin(ShellEnv, { dshHome: root })
     await ctx.plugin(Skills)
     await ctx.plugin(plugin)
-    const main = ctx.sessions.create('fixture-main', { meta: { cwd: '/workspace', createdAt: 1 } })
-    const second = ctx.sessions.create('fixture-second', { meta: { cwd: '/second', createdAt: 2 } })
-    ctx.sessions.create('fixture-child', { meta: { cwd: '/workspace', createdAt: 3, parentSession: main.id, origin: 'subagent' } })
+    const main = await createLiveSession(ctx, { id: 'fixture-main', meta: { cwd: '/workspace', createdAt: 1 } })
+    const second = await createLiveSession(ctx, { id: 'fixture-second', meta: { cwd: '/second', createdAt: 2 } })
+    await createLiveSession(ctx, { id: 'fixture-child', meta: { cwd: '/workspace', createdAt: 3, parentSession: main.id, origin: 'subagent' } })
     const user = history(main, words, true, true)
     history(second, 'successful build', false)
     const skill = await ctx.skills.get('session-stream')

@@ -38,7 +38,7 @@ async function request(socketPath, path, method = 'GET') {
 }
 
 function observation(events, dispose = () => {}) {
-  return { cursor: events.at(-1)?.seq ?? -1, readEvents: (from, to) => events.slice(from, to), [Symbol.dispose]: dispose }
+  return { cursor: events.at(-1)?.seq ?? -1, data: { readEvents: async (from, to) => events.slice(from, to) }, [Symbol.dispose]: dispose }
 }
 
 function queryForHistory(history) {
@@ -110,7 +110,7 @@ test('backpressure stops reading more batches; disconnect releases the observati
       opened++
       return {
         cursor: 10000,
-        readEvents(from) { reads++; return [event(from, 'user/message', { payload })] },
+        data: { async readEvents(from) { reads++; return [event(from, 'user/message', { payload })] } },
         [Symbol.dispose]() { release(signal.aborted) },
       }
     },
@@ -153,6 +153,43 @@ test('before-first and mid-stream provider failures have distinct HTTP framing',
   assert.deepEqual(await request(socket, '/events?session=broken'), { status: 500, completed: true, items: [failure] })
   const late = await request(socket, '/events?session=one&session=broken')
   assert.deepEqual(late, { status: 200, completed: false, items: [{ ...event(0, 'user/message'), session_id: 'one' }, failure] })
+})
+
+test('reads only the captured cut when a live data view advances between batches', async t => {
+  const history = Array.from({ length: 500 }, (_, seq) => event(seq, 'user/message'))
+  const before = history.length
+  const ranges = []
+  let released = false
+  const socket = await serve(t, {
+    ...queryForHistory({ one: history }),
+    async observeSession() {
+      return {
+        cursor: before - 1,
+        data: { async readEvents(from, to) {
+          ranges.push([from, to])
+          history.push(event(history.length, 'user/message'))
+          return history.slice(from, to)
+        } },
+        [Symbol.dispose]() { released = true },
+      }
+    },
+  })
+  const response = await request(socket, '/events?session=one')
+  assert.deepEqual(response.items.map(item => item.seq), history.slice(0, before).map(item => item.seq))
+  assert.ok(ranges.length > 1)
+  assert.equal(ranges.at(-1)[1], before)
+  assert.ok(released)
+})
+
+test('reports unsupported metadata paging without issuing an unscoped event search', async t => {
+  let searched = false
+  const socket = await serve(t, { async searchEvents() { searched = true; return { items: [] } } })
+  for (const url of ['/sessions', '/search?q=words&group=event']) {
+    const response = await request(socket, url)
+    assert.equal(response.status, 503)
+    assert.equal(response.items[0].error.code, 'SESSION_STREAM_QUERY_UNAVAILABLE')
+  }
+  assert.equal(searched, false)
 })
 
 test('session list pages internally, pushes cwd into the provider and joins each latest title', async t => {
@@ -219,6 +256,7 @@ test('search waits on index warmup then streams ranked pages with exact provider
       assert.equal(cursor, 'p2')
       return { items: [next], nextCursor: 'must-not-fetch' }
     },
+    pageSessions() { throw new Error('event search must not list sessions') },
     async searchEvents({ sessionFilters }) {
       assert.deepEqual(sessionFilters, [])
       return { items: [{ sessionId: 'two', session: record('two').header, seq: 4 }] }
@@ -240,6 +278,7 @@ test('only index warming retries; warmup deadline returns a single 503 error lin
   t.mock.method(AbortSignal, 'timeout', () => timeout(50))
   let calls = 0
   const socket = await serve(t, {
+    pageSessions() { throw new Error('event search must not list sessions') },
     async searchEvents({ query }) {
       calls++
       throw Object.assign(new Error(query), { code: query === 'warming' ? 'SESSION_QUERY_INDEX_WARMING' : 'SESSION_QUERY_INDEX_FAILED' })
@@ -261,6 +300,7 @@ test('one warmup deadline covers every page of a search; exclusion-only queries 
   let budgets = 0
   t.mock.method(AbortSignal, 'timeout', () => { budgets++; return timeout(80) })
   const socket = await serve(t, {
+    pageSessions() { throw new Error('event search must not list sessions') },
     async searchEvents({ query, cursor }) {
       if (query === '-only') throw Object.assign(new Error('exclusion-only'), { code: 'SESSION_QUERY_EXCLUSION_ONLY' })
       if (cursor === undefined) return { items: [{ sessionId: 'one', seq: 1 }], nextCursor: 'p2' }

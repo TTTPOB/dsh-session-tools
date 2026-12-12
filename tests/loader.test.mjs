@@ -5,12 +5,13 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
+import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import * as plugin from '../dist/index.js'
 
-const names = ['session', 'session-query-sqlite', 'skill', 'shell-env', 'subprocess-local', 'bash-local', 'tool-bash']
+const names = ['session-store', 'session-data-persisted', 'session-projection', 'session-query-sqlite', 'skill', 'shell-env', 'subprocess-local', 'bash-local', 'tool-bash']
 
 test('Loader starts a private profile socket, contributes a skill and injects Bash; unload removes all three', async t => {
   const root = await mkdtemp(join(tmpdir(), 'session-stream-loader-'))
@@ -40,7 +41,7 @@ test('Loader starts a private profile socket, contributes a skill and injects Ba
   assert.equal((await stat(socket)).mode & 0o777, 0o600)
   assert.match((await ctx.skills.get('session-stream')).content, /# Read DSH session history/)
   assert.deepEqual([...tools.keys()], ['bash'])
-  const session = ctx.sessions.create('live-ram', { meta: { createdAt: 1, cwd: root } })
+  const session = await createLiveSession(ctx, { id: 'live-ram', meta: { createdAt: 1, cwd: root } })
   const text = 'A running session without a persistence provider'
   session.append('turn/start', { turn: 1 })
   session.append('step/start', { turn: 1, step: 1 })

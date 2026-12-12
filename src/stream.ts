@@ -6,7 +6,10 @@ import { dirname, isAbsolute } from 'node:path'
 import { setImmediate, setTimeout as wait } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
-import type { SessionResultFilter, SessionSearchCursor } from '@deepseek-ai/dsh-session-query'
+import type {
+  SessionEventSearchHit, SessionRecord, SessionResultFilter, SessionSearchCursor, SessionSearchPage,
+  SessionSearchExecContext, SessionSearchRequest,
+} from '@deepseek-ai/dsh-session-query'
 
 const NDJSON = 'application/x-ndjson; charset=utf-8'
 const PAGE_SIZE = 100
@@ -16,6 +19,19 @@ const SEARCH_RETRY_MS = 250
 const DEFAULT_EXCLUSIONS = new Set(['request/header', 'system/message'])
 
 type Query = Context['sessionQuery']
+
+/** The paged provider also accepts session filters instead of a single event-search id. */
+interface PagedQuery {
+  pageSessions(request: { filters: SessionResultFilter[]; limit: number; cursor?: SessionSearchCursor }, signal: AbortSignal): Promise<SessionSearchPage<SessionRecord>>
+  searchEvents(request: SessionSearchRequest, exec: SessionSearchExecContext): Promise<SessionSearchPage<SessionEventSearchHit>>
+}
+
+function pagedQuery(query: Query): PagedQuery {
+  if (!('pageSessions' in query) || typeof query.pageSessions !== 'function') {
+    throw new RequestError(503, 'SESSION_STREAM_QUERY_UNAVAILABLE', 'Session listing and cross-session event search require the paged SessionQuery provider')
+  }
+  return query as Query & PagedQuery
+}
 
 class RequestError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -78,10 +94,10 @@ async function* listSessions(query: Query, params: URLSearchParams, signal: Abor
   const filters = cwdFilters(params)
   if (ids.length > 0) filters.push({ kind: 'id', values: ids })
   await requireSessions(query, ids, signal)
-  let cursor
+  let cursor: SessionSearchCursor | undefined
   do {
     signal.throwIfAborted()
-    const page = await query.pageSessions({ filters, limit: Math.min(remaining, PAGE_SIZE), cursor }, signal)
+    const page = await pagedQuery(query).pageSessions({ filters, limit: Math.min(remaining, PAGE_SIZE), cursor }, signal)
     const titles = await query.readTitleSnapshots(page.items.map(item => item.header.id), signal)
     for (const [i, observation] of titles.entries()) {
       if (observation.status === 'rejected') throw observation.reason
@@ -108,7 +124,7 @@ async function* readEvents(query: Query, params: URLSearchParams, signal: AbortS
     for (let from = after + 1; from < end;) {
       signal.throwIfAborted()
       const to = Math.min(end, from + EVENT_BATCH_SIZE)
-      for (const event of observation.readEvents(SessionLogOffset(from), SessionLogOffset(to))) {
+      for (const event of await observation.data.readEvents(SessionLogOffset(from), SessionLogOffset(to))) {
         if (selected ? selected.has(event.type) : !DEFAULT_EXCLUSIONS.has(event.type)) {
           yield { ...event, session_id: id }
         }
@@ -163,7 +179,7 @@ async function* search(query: Query, params: URLSearchParams, signal: AbortSigna
     const page = await waitForIndex(async attemptSignal => {
       const request = { ...input, cursor }
       const exec = { signal: attemptSignal }
-      return group === 'session' ? query.searchSessions(request, exec) : query.searchEvents(request, exec)
+      return group === 'session' ? query.searchSessions(request, exec) : pagedQuery(query).searchEvents(request, exec)
     }, signal, deadline)
     for (const hit of page.items) {
       yield hit
