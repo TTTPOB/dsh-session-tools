@@ -31,6 +31,16 @@ DSH 的只读会话历史接口。Agent 在 Bash 中用随包的 `dsh-sessions` 
 | `/events` | 1–50 个 `session`；可选 `types`（逗号分隔）、`after_seq`（不含）、`until_seq`（含） | 原始事件加顶层 `session_id`；按会话输入顺序、会话内按 `seq` 排序 |
 | `/trace` | 一个 `session` | `target`、`ancestors`、`descendants`、`complete`；完整时含 `root`，否则含 `unresolvedParentId` |
 
+### 按日期统计
+
+日期参数均为非负 Unix 毫秒，下界含、上界不含，按指定时区分别换算起止时刻。先确定要数的是新建会话、关键词命中，还是发生过目标事件的会话。
+
+- `/sessions` 用 `created_from`、`created_before` 限定创建日期。`fields=header` 跳过标题查询，保留 `header.parentSession`、`live`、`persisted` 和可用时的 `modifiedAt`。过滤后才应用 `limit`。
+- `/sessions` 的 `modified_from`、`modified_before` 筛选持久化文件修改时间，不是事件时间。实时会话即使未落盘也保留为候选。非实时记录缺少修改时间时返回 `SESSION_STREAM_MTIME_UNAVAILABLE`，需配套支持 `modifiedAt` 的 JSONL 与 Query，不能取消过滤重试。目录缓存可能短暂滞后，复制、迁移或保留旧时间戳会影响候选范围。
+- `/events` 和 `/search` 用 `from_time`、`before_time` 限定事件时间。搜索仍需关键词，按时间过滤后再分组。原文按既有方式读取，用 `own_only=true` 跳过继承前缀；不传则保持原行为。
+
+统计窗口内的活动用 `sessions fields=header modified_from=$START created_before=$END` 先看候选规模。不要用 `modified_before=$END` 排除随后又续聊的会话。仅对候选 ID 分批执行 `events session=… own_only=true from_time=$START before_time=$END types=…`，按命中事件的 `session_id` 去重，子会话单列。候选太宽时先缩小项目或日期范围，不自动遍历原文。
+
 - `cwd` 是会话元数据中的精确绝对目录，不是权限隔离。限制范围时显式传入。查询语法由 provider 解析。索引预热期间，一个 `/search` 请求总共最多等待 120 秒。索引失败时不扫日志补搜索结果。中文、日文、韩文按任意连续片段匹配。索引不收工具调用事件、系统注入的用户消息（指令、skill 目录、运行时上下文等提醒）和超过 10000 字符的工具结果，这些内容用 `/events` 读原文后自行过滤。
 - `limit` 为正安全整数，省略时返回全部结果；常见词的命中可能有数万行，`/search` 和 `/sessions` 应带上 `limit`。`/sessions` 不带 `session` 时按新到旧列出，返回行数越多越慢；已知 ID 时传 `session`，只返回这些会话。请求必须使用 GET；未知参数、非重复参数多次出现、目标 ID 不存在均报错。
 - `/events` 默认排除 `request/header` 和 `system/message`；显式 `types` 可选中它们。每个会话取一次固定观察点（含尚未持久化的实时事件），不是持续订阅。不做历史消息折叠或事件正文裁剪。

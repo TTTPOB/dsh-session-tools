@@ -100,6 +100,9 @@ test('all bundled examples run against real synthetic SQLite-backed sessions', {
       outputs.push(stdout.trim().startsWith('[\n') || stdout.trim().startsWith('{\n')
         ? [JSON.parse(stdout)] : stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line)))
     }
+    const candidates = outputs.shift()
+    assert.deepEqual(new Set(candidates.map(row => row.id)), new Set([main.id, second.id, 'fixture-child']))
+    assert.equal(candidates.find(row => row.id === 'fixture-child').parent, main.id)
     assert.equal(outputs.length, 15)
     const [search, users, failures, calls, raw, around, [rates], [tree], [survey], written, matches, requests, known, rawUsers, remoteSearch] = outputs
     assert.deepEqual(search.map(hit => hit.session_id), [main.id])
@@ -132,6 +135,15 @@ test('all bundled examples run against real synthetic SQLite-backed sessions', {
     assert.deepEqual(rawUsers, users)
     assert.deepEqual(remoteSearch, search)
 
+    for (const group of ['event', 'session']) {
+      const hits = async (start, end) => {
+        const { stdout } = await run(cliPath, ['search', 'q=' + words, 'group=' + group, `from_time=${start}`, `before_time=${end}`], { env })
+        return stdout.trim().split('\n').filter(Boolean).map(JSON.parse)
+      }
+      assert.equal((await hits(user.time, user.time + 1)).length, 1)
+      assert.deepEqual(await hits(0, user.time), [])
+      assert.deepEqual(await hits(user.time + 1, user.time + 2), [])
+    }
     const searchEvents = async (...filters) => {
       const { stdout } = await run('curl', ['-sS', '--fail-with-body', '--unix-socket', socket, '--get',
         'http://localhost/search', '--data-urlencode', 'q=build', '--data-urlencode', 'group=event',

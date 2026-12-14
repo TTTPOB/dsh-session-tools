@@ -192,6 +192,57 @@ test('reports unsupported metadata paging without issuing an unscoped event sear
   assert.equal(searched, false)
 })
 
+test('activity candidates skip idle histories and titles, preserve live and resumed sessions and count only own events', async t => {
+  const records = Array.from({ length: 1000 }, (_, i) => ({
+    ...record(String(i), '/one', i === 999 ? '998' : undefined),
+    live: i === 980, persisted: true, modifiedAt: i > 980 ? 100 + (i - 981) : 99,
+  }))
+  const opened = []
+  const titles = []
+  const socket = await serve(t, {
+    async pageSessions({ cursor = 0, limit, filters }) {
+      const items = records.filter(r => filters.every(f => f.kind === 'created-at' && r.header.createdAt >= f.from && r.header.createdAt <= f.to))
+      const next = cursor + limit
+      return { items: items.slice(cursor, next), nextCursor: next < items.length ? next : undefined }
+    },
+    async readTitleSnapshots(ids) {
+      titles.push(...ids)
+      return ids.map(() => ({ status: 'fulfilled', value: {} }))
+    },
+    async filterSessions([{ values }]) { return records.filter(r => values.includes(r.header.id)) },
+    async observeSession(id) {
+      opened.push(id)
+      const times = [100, 99, 100, 110, 109]
+      return { ...observation(times.map((time, seq) => ({ ...event(seq, 'step/start'), time }))), inheritedEventCount: 1 }
+    },
+  })
+  const result = await request(socket, '/sessions?fields=header&modified_from=100&created_from=1&created_before=110')
+  assert.equal(result.status, 200)
+  const ids = result.items.map(item => item.header.id)
+  assert.deepEqual(ids, records.slice(980).map(r => r.header.id))
+  assert.equal(result.items.at(-1).header.parentSession, '998')
+  assert.equal('title' in result.items[0], false)
+  assert.deepEqual(titles, [])
+  const raw = await request(socket, '/events?from_time=100&before_time=110&own_only=true&types=step/start&' + ids.map(id => `session=${id}`).join('&'))
+  assert.deepEqual(opened, ids)
+  assert.deepEqual(raw.items.map(e => [e.session_id, e.seq]), ids.flatMap(id => [[id, 2], [id, 4]]))
+  const limited = await request(socket, '/sessions?modified_from=100&modified_before=102&limit=3')
+  assert.deepEqual(limited.items.map(r => r.header.id), ids.slice(0, 3))
+  assert.deepEqual(titles, ids.slice(0, 3))
+  assert.deepEqual((await request(socket, '/sessions?modified_before=100&modified_from=99&fields=header')).items.map(r => r.header.id), records.slice(0, 981).map(r => r.header.id))
+})
+
+test('missing persisted mtimes cannot silently turn a date request into an unrestricted list', async t => {
+  const socket = await serve(t, { async pageSessions() { return { items: [{ ...record('old'), persisted: true, live: false }] } } })
+  const failure = await request(socket, '/sessions?modified_from=1&fields=header')
+  assert.equal(failure.status, 503)
+  assert.equal(failure.items[0].error.code, 'SESSION_STREAM_MTIME_UNAVAILABLE')
+  for (const url of ['/sessions?created_from=5&created_before=5', '/sessions?fields=body', '/sessions?modified_from=-1',
+    '/events?session=a&from_time=3&before_time=1', '/events?session=a&own_only=maybe', '/search?group=event&q=a&before_time=oops']) {
+    assert.equal((await request(socket, url)).status, 400, url)
+  }
+})
+
 test('session list pages internally, pushes cwd into the provider and joins each latest title', async t => {
   const first = record('first', '/two', 'parent')
   const second = record('second', '/two')

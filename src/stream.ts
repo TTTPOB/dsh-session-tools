@@ -8,7 +8,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type {
   SessionEventSearchHit, SessionRecord, SessionResultFilter, SessionSearchCursor, SessionSearchPage,
-  SessionSearchExecContext, SessionSearchRequest,
+  SessionSearchExecContext, SessionEventSearchRequest,
 } from '@deepseek-ai/dsh-session-query'
 
 const NDJSON = 'application/x-ndjson; charset=utf-8'
@@ -23,7 +23,7 @@ type Query = Context['sessionQuery']
 /** The paged provider also accepts session filters instead of a single event-search id. */
 interface PagedQuery {
   pageSessions(request: { filters: SessionResultFilter[]; limit: number; cursor?: SessionSearchCursor }, signal: AbortSignal): Promise<SessionSearchPage<SessionRecord>>
-  searchEvents(request: SessionSearchRequest, exec: SessionSearchExecContext): Promise<SessionSearchPage<SessionEventSearchHit>>
+  searchEvents(request: SessionEventSearchRequest, exec: SessionSearchExecContext): Promise<SessionSearchPage<SessionEventSearchHit>>
 }
 
 function pagedQuery(query: Query): PagedQuery {
@@ -61,6 +61,24 @@ function integer(params: URLSearchParams, key: string, minimum: number, fallback
   return n
 }
 
+// HTTP windows are half-open; SessionQuery uses inclusive millisecond bounds.
+function timeRange(params: URLSearchParams, lower: string, upper: string) {
+  if (!params.has(lower) && !params.has(upper)) return undefined
+  const from = integer(params, lower, 0, 0)
+  const before = integer(params, upper, 1, Infinity)
+  if (before <= from) invalid(`${upper} must be greater than ${lower}`)
+  return { from, ...(before === Infinity ? {} : { to: before - 1 }) }
+}
+
+function matchesModification(item: SessionRecord & { modifiedAt?: number }, range: { from: number; to?: number }) {
+  // An attached session can have unflushed activity even when its file is old.
+  if (item.live) return true
+  if (item.modifiedAt === undefined) {
+    throw new RequestError(503, 'SESSION_STREAM_MTIME_UNAVAILABLE', 'Missing file modification time; use a compatible JSONL and SessionQuery provider, not a full scan')
+  }
+  return item.modifiedAt >= range.from && (range.to === undefined || item.modifiedAt <= range.to)
+}
+
 function sessionIds(params: URLSearchParams, min: number, max: number): SessionId[] {
   const values = params.getAll('session')
   if (values.length < min || values.length > max) {
@@ -88,28 +106,41 @@ async function requireSessions(query: Query, ids: readonly SessionId[], signal: 
 }
 
 async function* listSessions(query: Query, params: URLSearchParams, signal: AbortSignal) {
-  options(params, ['session', 'cwd', 'limit'], 'session')
+  options(params, ['session', 'cwd', 'limit', 'fields', 'created_from', 'created_before', 'modified_from', 'modified_before'], 'session')
+  const headersOnly = params.get('fields') === 'header'
+  if (params.has('fields') && !headersOnly) invalid('fields must be header')
+  const created = timeRange(params, 'created_from', 'created_before')
+  const modified = timeRange(params, 'modified_from', 'modified_before')
   const ids = sessionIds(params, 0, 50)
   let remaining = integer(params, 'limit', 1, Infinity)
   const filters = cwdFilters(params)
+  if (created) filters.push({ kind: 'created-at', ...created })
   if (ids.length > 0) filters.push({ kind: 'id', values: ids })
   await requireSessions(query, ids, signal)
   let cursor: SessionSearchCursor | undefined
   do {
     signal.throwIfAborted()
-    const page = await pagedQuery(query).pageSessions({ filters, limit: Math.min(remaining, PAGE_SIZE), cursor }, signal)
-    const titles = await query.readTitleSnapshots(page.items.map(item => item.header.id), signal)
-    for (const [i, observation] of titles.entries()) {
-      if (observation.status === 'rejected') throw observation.reason
-      yield { ...page.items[i], title: observation.value.title?.title ?? null }
+    const page = await pagedQuery(query).pageSessions({ filters, limit: modified ? PAGE_SIZE : Math.min(remaining, PAGE_SIZE), cursor }, signal)
+    const items = modified ? page.items.filter(item => matchesModification(item, modified)).slice(0, remaining) : page.items
+    if (headersOnly) {
+      yield* items
+    } else if (items.length) {
+      const titles = await query.readTitleSnapshots(items.map(item => item.header.id), signal)
+      for (const [i, observation] of titles.entries()) {
+        if (observation.status === 'rejected') throw observation.reason
+        yield { ...items[i], title: observation.value.title?.title ?? null }
+      }
     }
     cursor = page.nextCursor
-    remaining -= page.items.length
+    remaining -= items.length
   } while (cursor !== undefined && remaining > 0)
 }
 
 async function* readEvents(query: Query, params: URLSearchParams, signal: AbortSignal) {
-  options(params, ['session', 'types', 'after_seq', 'until_seq'], 'session')
+  options(params, ['session', 'types', 'after_seq', 'until_seq', 'from_time', 'before_time', 'own_only'], 'session')
+  const range = timeRange(params, 'from_time', 'before_time')
+  const ownOnly = params.get('own_only') === 'true'
+  if (params.has('own_only') && !ownOnly) invalid('own_only must be true')
   const ids = sessionIds(params, 1, 50)
   const after = integer(params, 'after_seq', -1, -1)
   const until = integer(params, 'until_seq', 0, Infinity)
@@ -121,10 +152,12 @@ async function* readEvents(query: Query, params: URLSearchParams, signal: AbortS
     signal.throwIfAborted()
     using observation = await query.observeSession(id, { signal, projectionMode: 'none' })
     const end = Math.min(until, observation.cursor) + 1
-    for (let from = after + 1; from < end;) {
+    const start = ownOnly ? Math.max(after + 1, observation.inheritedEventCount) : after + 1
+    for (let from = start; from < end;) {
       signal.throwIfAborted()
       const to = Math.min(end, from + EVENT_BATCH_SIZE)
       for (const event of await observation.data.readEvents(SessionLogOffset(from), SessionLogOffset(to))) {
+        if (range && (event.time < range.from || (range.to !== undefined && event.time > range.to))) continue
         if (selected ? selected.has(event.type) : !DEFAULT_EXCLUSIONS.has(event.type)) {
           yield { ...event, session_id: id }
         }
@@ -160,7 +193,8 @@ async function waitForIndex<T>(search: (signal: AbortSignal) => Promise<T>, sign
 }
 
 async function* search(query: Query, params: URLSearchParams, signal: AbortSignal) {
-  options(params, ['q', 'group', 'session', 'cwd', 'limit'], 'session')
+  options(params, ['q', 'group', 'session', 'cwd', 'limit', 'from_time', 'before_time'], 'session')
+  const range = timeRange(params, 'from_time', 'before_time')
   const text = params.get('q')
   if (!text?.trim()) invalid('q must not be blank')
   const group = params.get('group')
@@ -170,6 +204,7 @@ async function* search(query: Query, params: URLSearchParams, signal: AbortSigna
   let remaining = integer(params, 'limit', 1, Infinity)
   if (ids.length > 0) filters.push({ kind: 'id', values: ids })
   await requireSessions(query, ids, signal)
+  const time = range && [{ kind: 'time' as const, ...range }]
   const input = { query: text, sessionFilters: filters }
   // One budget covers every page of this request, so later warming retries cannot extend it.
   const deadline = AbortSignal.timeout(SEARCH_WARMUP_MS)
@@ -179,7 +214,9 @@ async function* search(query: Query, params: URLSearchParams, signal: AbortSigna
     const page = await waitForIndex(async attemptSignal => {
       const request = { ...input, cursor }
       const exec = { signal: attemptSignal }
-      return group === 'session' ? query.searchSessions(request, exec) : pagedQuery(query).searchEvents(request, exec)
+      return group === 'session'
+        ? query.searchSessions(time ? { ...request, eventFilters: time } : request, exec)
+        : pagedQuery(query).searchEvents(time ? { ...request, filters: time } : request, exec)
     }, signal, deadline)
     for (const hit of page.items) {
       yield hit

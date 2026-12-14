@@ -4,6 +4,22 @@ Use this skill to find prior conversations, inspect full events or tool errors, 
 
 Use exact, full session IDs: some start with `session-` and some are bare UUIDs, so never add or strip the prefix. A full ID you already have, from the user or an earlier result, goes straight into `session=ID` on any endpoint; do not list sessions to look it up. To read its title, `cwd`, parent or live state, use recipe 13. The stream reads the current Host's session corpus. Default scope is all projects. To stay within a project, pass its exact absolute session `cwd` to `sessions` or `search`; or use IDs already known to belong to the project. If `$DSH_SESSION_CLI` is absent, Bash is not connected to an active session stream; report that rather than guessing a socket path. This API reads one cut per session, not a continuous tail. To query sessions on another machine over ssh, read [remote.md](remote.md).
 
+## Date ranges: select candidates before opening histories
+
+For date statistics, never enumerate all histories or start a background scan to find resumed sessions. Use Unix milliseconds, inclusive start and exclusive end. Fix the end once; for calendar days state the time zone and convert each local midnight separately. For example, preview candidates for the last five rolling days (no title reads):
+
+```bash
+set -eo pipefail
+end=$(date +%s%3N)
+start=$((end - 5*86400000))
+"$DSH_SESSION_CLI" sessions fields=header "modified_from=$start" "created_before=$end" |
+  jq -c '{id: .header.id, parent: .header.parentSession, modifiedAt, live}'
+```
+
+- For **new sessions** use `created_from=$start created_before=$end fields=header` instead. For **indexed words** use `search` with `from_time=$start before_time=$end` and a limit.
+- For **activity**, inspect the candidate count before fetching events. A file modified after the window may contain earlier activity: never use `modified_before` as the event cutoff. Attached sessions stay candidates even with old or missing file times. Modification time is a heuristic, not proof of activity. If the window still covers most histories, narrow by project or ask before reading them. If metadata is unavailable, report it; do not retry without filters.
+- Only for those candidates, pass up to 50 IDs per `events` request with `own_only=true from_time=$start before_time=$end` and the target `types`. Keep the same bounds across all batches. Count distinct `session_id` with matching events, not candidate rows. Report parent IDs separately; exclude inherited prefixes, not subagents. Count unmatched calls as pending, not failures. Do not count an outer `run_code` as a second invocation of its nested tool.
+
 ## Command
 
 `"$DSH_SESSION_CLI" [--max-time SECONDS] ENDPOINT [name=value ...]`, where `ENDPOINT` is `sessions`, `search`, `events` or `trace`. Each `name=value` argument becomes one URL-encoded query parameter; repeat a name for several values (`session=A session=B`). Quote an argument as a whole when its value has spaces: `"q=connection refused"`. The command prints the raw stream unchanged and exits nonzero when the query fails. `--max-time` defaults to 300 seconds.
@@ -12,12 +28,12 @@ Use exact, full session IDs: some start with `session-` and some are bare UUIDs,
 
 | Endpoint | Parameters | One NDJSON line |
 | --- | --- | --- |
-| `sessions` | optional up to 50 repeated `session`, `cwd`, `limit` | `header` (`id`, `cwd`, `parentSession` and other metadata), `title` (string or `null`), `live`, `persisted` |
-| `search` | required `q`, `group=session` or `group=event`; optional up to 50 repeated `session`, `cwd`, `limit` | session hit (`header`, `bestMatch`) or event hit (`sessionId`, `session`, `seq`, `type`, `snippet` and other index fields) |
-| `events` | 1–50 repeated `session` values; optional `types` (comma-separated), `after_seq` (exclusive, min. −1), `until_seq` (inclusive, min. 0) | original event with added `session_id` |
+| `sessions` | optional up to 50 repeated `session`, `cwd`, `limit`, `fields=header` (omit title), `created_from`, `created_before`, `modified_from`, `modified_before` | `header` (`id`, `cwd`, `parentSession` and other metadata), `title` (string or `null`), `live`, `persisted` |
+| `search` | required `q`, `group=session` or `group=event`; optional `from_time`, `before_time`, up to 50 repeated `session`, `cwd`, `limit` | session hit (`header`, `bestMatch`) or event hit (`sessionId`, `session`, `seq`, `type`, `snippet` and other index fields) |
+| `events` | 1–50 repeated `session` values; optional `types` (comma-separated), `after_seq` (exclusive, min. −1), `until_seq` (inclusive, min. 0), `from_time`, `before_time`, `own_only=true` | original event with added `session_id` |
 | `trace` | exactly one `session` | `target`, `ancestors`, `descendants`, `complete`; `root` or `unresolvedParentId` |
 
-`limit` is a positive integer; leaving it out returns all results, which for a common word can be tens of thousands of lines, so always pass `limit` to `search` and `sessions` unless you aggregate the whole stream in `jq`. Without `session`, `sessions` lists newest first and takes longer the more rows it returns; a few hundred rows can take close to a minute. Pass `session` for known IDs, `cwd` to narrow to a project, and `trace` to find children. No cursor is exposed. `types` omitted excludes `request/header` and `system/message`; name either explicitly to include it. Example indexed queries: `"connection refused"`, `timeout OR retry`, `timeout -deprecated`. Index warmup may delay one `search` request for up to 120 seconds in total. Chinese, Japanese and Korean text matches any contiguous run of characters, so `日本文章` finds `日本文章的结构`. The index omits tool-call events, model request failures (`assistant/attempt`, `llm/retry`), system-injected user messages (instructions, skill catalog, runtime context and similar reminders) and tool results longer than 10,000 characters; to search those, stream the candidate sessions with `events` and filter the raw events with `jq`.
+`limit` is a positive integer; leaving it out returns all results, which for a common word can be tens of thousands of lines, so always pass `limit` to `search` and `sessions` unless aggregating a bounded date window or a known ID set. Without `session`, `sessions` lists newest first and takes longer the more rows it returns; a few hundred rows can take close to a minute. Pass `session` for known IDs, `cwd` to narrow to a project, and `trace` to find children. No cursor is exposed. `types` omitted excludes `request/header` and `system/message`; name either explicitly to include it. Example indexed queries: `"connection refused"`, `timeout OR retry`, `timeout -deprecated`. Index warmup may delay one `search` request for up to 120 seconds in total. Chinese, Japanese and Korean text matches any contiguous run of characters, so `日本文章` finds `日本文章的结构`. The index omits tool-call events, model request failures (`assistant/attempt`, `llm/retry`), system-injected user messages (instructions, skill catalog, runtime context and similar reminders) and tool results longer than 10,000 characters; to search those, stream the candidate sessions with `events` and filter the raw events with `jq`.
 
 Each line is a complete JSON value, including large events. An `error` line or nonzero command exit means the results are incomplete. Before the first row, errors use a non-2xx response and a single `{"error":{"code":"…","message":"…"}}` line; after the first row, the service writes an error line and aborts the transfer. Keep `set -o pipefail` so a successful `jq` does not hide the command's failure. `--max-time` makes a stalled transfer fail instead of hanging. It limits the whole request, so a read of many large sessions that is still making progress can also hit it; split such reads into smaller batches of sessions. Do not treat a truncated Bash preview as a complete result: reduce, filter, or aggregate inside Bash.
 
@@ -234,7 +250,7 @@ set -o pipefail
      excerpt: $text[([$m.offset - 60, 0] | max):($m.offset + $m.length + 60)]}'
 ```
 
-Add more `session` parameters to search several sessions; each line carries its `session_id`. To limit by time, add `select(.time >= START_MS and .time < END_MS)` at the start of the jq program.
+Add more `session` parameters to search several sessions; each line carries its `session_id`. To limit by time, pass `from_time` and `before_time` to `events`.
 
 ## 12. Find model request failures and retries
 
