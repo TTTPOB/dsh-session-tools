@@ -6,10 +6,10 @@ settings:
 
 overrides:
   '@deepseek-ai/dsh-session-store': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-store-0.3.0-rc.1-fork1.tgz
-  '@deepseek-ai/dsh-session-query': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork1.tgz
-  '@deepseek-ai/dsh-session-query-sqlite': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork1.tgz
-  '@deepseek-ai/dsh-session-persistence-jsonl': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork1.tgz
-  '@deepseek-ai/dsh-session-persistence': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork1.tgz
+  '@deepseek-ai/dsh-session-query': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork2.tgz
+  '@deepseek-ai/dsh-session-query-sqlite': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork2.tgz
+  '@deepseek-ai/dsh-session-persistence-jsonl': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork2.tgz
+  '@deepseek-ai/dsh-session-persistence': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork2.tgz
   '@deepseek-ai/dsh-agent': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork2/deepseek-ai-dsh-agent-0.3.0-rc.1-fork1.tgz
   '@deepseek-ai/dsh-tools': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork2/deepseek-ai-dsh-tools-0.3.0-rc.1-fork1.tgz
   '@deepseek-ai/dsh-tool-registry-ptc': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork2/deepseek-ai-dsh-tool-registry-ptc-0.3.0-rc.1-fork1.tgz
@@ -19,8 +19,8 @@ importers:
   .:
     dependencies:
       '@deepseek-ai/dsh-session-query':
-        specifier: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork1.tgz
-        version: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork1.tgz(73d50bdadf8bf7a0f9a38771600776ea)
+        specifier: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork2.tgz
+        version: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork2.tgz(73d50bdadf8bf7a0f9a38771600776ea)
       '@deepseek-ai/schemastery':
         specifier: 3.20.0
         version: 3.20.0
@@ -53,14 +53,14 @@ importers:
         specifier: 0.3.0-rc.1
         version: 0.3.0-rc.1(a4b52617e05c0a981dc565766b8288ff)
       '@deepseek-ai/dsh-session-persistence-jsonl':
-        specifier: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork1.tgz
-        version: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork1.tgz(c34ea9586cef9f519ab88de183ff3119)
+        specifier: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork2.tgz
+        version: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork2.tgz(c34ea9586cef9f519ab88de183ff3119)
       '@deepseek-ai/dsh-session-projection':
         specifier: 0.3.0-rc.1
         version: 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session-data@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)))))(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))
       '@deepseek-ai/dsh-session-query-sqlite':
-        specifier: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork1.tgz
-        version: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork1.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session-persistence-jsonl@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork1.tgz(c34ea9586cef9f519ab88de183ff3119))(@deepseek-ai/dsh-session-query@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork1.tgz(73d50bdadf8bf7a0f9a38771600776ea))(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))(@deepseek-ai/dsh-timeout@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))
+        specifier: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork2.tgz
+        version: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork2.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session-persistence-jsonl@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork2.tgz(c34ea9586cef9f519ab88de183ff3119))(@deepseek-ai/dsh-session-query@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork2.tgz(73d50bdadf8bf7a0f9a38771600776ea))(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))(@deepseek-ai/dsh-timeout@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))
       '@deepseek-ai/dsh-session-store':
         specifier: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-store-0.3.0-rc.1-fork1.tgz
         version: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-store-0.3.0-rc.1-fork1.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))(@deepseek-ai/dsh-scope@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))(@deepseek-ai/dsh-session-data@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)))))(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))
@@ -393,18 +393,18 @@ packages:
     peerDependencies:
       '@deepseek-ai/cordis': ~4.2.0
 
-  '@deepseek-ai/dsh-session-persistence-jsonl@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork1.tgz':
-    resolution: {integrity: sha512-l9DoiEiNDnnXF7N6skfIsJs8TkjR17DmtGVXGZNhE/zPAaKZKU/vORoVJ9OcbyG7fPUCNiIky4vGEbaw5yg7XA==, tarball: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork1.tgz}
-    version: 0.3.0-rc.1-fork1
+  '@deepseek-ai/dsh-session-persistence-jsonl@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork2.tgz':
+    resolution: {integrity: sha512-W1KEJKBQS0fMAC4YJQZqtmB+1fXX+ArS1BjC35jbqhwoBQIbHGRcU+jSnTl2vFSWV0i915NzPz4OnnDYSrBDig==, tarball: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork2.tgz}
+    version: 0.3.0-rc.1-fork2
     peerDependencies:
       '@deepseek-ai/cordis': ~4.2.0
       '@deepseek-ai/dsh-session': 0.3.0-rc.1
-      '@deepseek-ai/dsh-session-persistence': 0.3.0-rc.1-fork1
+      '@deepseek-ai/dsh-session-persistence': 0.3.0-rc.1-fork2
       '@deepseek-ai/dsh-session-store': 0.3.0-rc.1-fork1
 
-  '@deepseek-ai/dsh-session-persistence@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork1.tgz':
-    resolution: {integrity: sha512-EuaG9POWYUStV0xbGtNWTaqrn/UHPUcEXztnQB9I2myYA8n2uAcvIFahU54XA9I6hbQiwAZwVjB5PHLDkbOPsQ==, tarball: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork1.tgz}
-    version: 0.3.0-rc.1-fork1
+  '@deepseek-ai/dsh-session-persistence@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork2.tgz':
+    resolution: {integrity: sha512-yxsinKlypj/QWnHZUipE6DNaRv7/hxGlNWjd/DIquUZOxprSlpzVpTj5Jq4QDdtZ8JTUnbl6u2ysCFcYzUtlaQ==, tarball: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork2.tgz}
+    version: 0.3.0-rc.1-fork2
     peerDependencies:
       '@deepseek-ai/cordis': ~4.2.0
       '@deepseek-ai/dsh-session': 0.3.0-rc.1
@@ -425,21 +425,21 @@ packages:
       '@deepseek-ai/dsh-session': 0.3.0-rc.1
       '@deepseek-ai/dsh-session-data': 0.3.0-rc.1
 
-  '@deepseek-ai/dsh-session-query-sqlite@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork1.tgz':
-    resolution: {integrity: sha512-fCUsyfYTOSrG8vdWtAcek6IBGip4nAy6EVmIy/Sfvt9wZgdKLqVCLx/eJyAB7NZQqaoS+MyJL0GBtkJ4wfq4BA==, tarball: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork1.tgz}
-    version: 0.3.0-rc.1-fork1
+  '@deepseek-ai/dsh-session-query-sqlite@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork2.tgz':
+    resolution: {integrity: sha512-74N82vPRvv35+a9qjrbEFY9Kdrb76mLUXNASXv1100Esk2sx4g1mvpDNooI4pkttXU7dEOqfpgGVWyQm1Yz4Dg==, tarball: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork2.tgz}
+    version: 0.3.0-rc.1-fork2
     peerDependencies:
       '@deepseek-ai/cordis': ~4.2.0
       '@deepseek-ai/dsh-session': 0.3.0-rc.1
-      '@deepseek-ai/dsh-session-persistence-jsonl': 0.3.0-rc.1-fork1
-      '@deepseek-ai/dsh-session-query': 0.3.0-rc.1-fork1
+      '@deepseek-ai/dsh-session-persistence-jsonl': 0.3.0-rc.1-fork2
+      '@deepseek-ai/dsh-session-query': 0.3.0-rc.1-fork2
     peerDependenciesMeta:
       '@deepseek-ai/dsh-session-persistence-jsonl':
         optional: true
 
-  '@deepseek-ai/dsh-session-query@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork1.tgz':
-    resolution: {integrity: sha512-wOaRYgFpxOixZc9PB3am4K3LCEh3vtXWJJKxZk6OG9S56MVmUEpij7KdFTSSJPjZECIWxZM7fUOYUjS+oBfRLg==, tarball: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork1.tgz}
-    version: 0.3.0-rc.1-fork1
+  '@deepseek-ai/dsh-session-query@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork2.tgz':
+    resolution: {integrity: sha512-yU44bZmUF41niAFUzYMe7XjpYzQmCSK68JU25SkVSpJgvJ9zMWxgm4Uetbn5H/IlZ7OEqgm1CwcA+cFiUnaSDQ==, tarball: https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork2.tgz}
+    version: 0.3.0-rc.1-fork2
     peerDependencies:
       '@deepseek-ai/cordis': ~4.2.0
       '@deepseek-ai/dsh-llm': 0.3.0-rc.1
@@ -1270,7 +1270,7 @@ snapshots:
       '@deepseek-ai/cordis': 4.2.0(@deepseek-ai/cordis-plugin-include@1.2.0)(@deepseek-ai/cordis-plugin-loader@1.2.0)
       '@deepseek-ai/dsh-util-values': 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)
 
-  '@deepseek-ai/dsh-session-persistence-jsonl@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork1.tgz(c34ea9586cef9f519ab88de183ff3119)':
+  '@deepseek-ai/dsh-session-persistence-jsonl@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork2.tgz(c34ea9586cef9f519ab88de183ff3119)':
     dependencies:
       '@deepseek-ai/cordis': 4.2.0(@deepseek-ai/cordis-plugin-include@1.2.0)(@deepseek-ai/cordis-plugin-loader@1.2.0)
       '@deepseek-ai/dsh-brand': 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)
@@ -1289,7 +1289,7 @@ snapshots:
       - '@deepseek-ai/dsh-compaction'
       - '@deepseek-ai/dsh-error'
 
-  '@deepseek-ai/dsh-session-persistence@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork1.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))(@deepseek-ai/dsh-timeout@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))':
+  '@deepseek-ai/dsh-session-persistence@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork2.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))(@deepseek-ai/dsh-timeout@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))':
     dependencies:
       '@deepseek-ai/cordis': 4.2.0(@deepseek-ai/cordis-plugin-include@1.2.0)(@deepseek-ai/cordis-plugin-loader@1.2.0)
       '@deepseek-ai/dsh-session': 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)))
@@ -1313,27 +1313,27 @@ snapshots:
       '@deepseek-ai/dsh-session-data': 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))
       zod: 4.6.6
 
-  '@deepseek-ai/dsh-session-query-sqlite@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork1.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session-persistence-jsonl@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork1.tgz(c34ea9586cef9f519ab88de183ff3119))(@deepseek-ai/dsh-session-query@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork1.tgz(73d50bdadf8bf7a0f9a38771600776ea))(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))(@deepseek-ai/dsh-timeout@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))':
+  '@deepseek-ai/dsh-session-query-sqlite@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-sqlite-0.3.0-rc.1-fork2.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session-persistence-jsonl@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork2.tgz(c34ea9586cef9f519ab88de183ff3119))(@deepseek-ai/dsh-session-query@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork2.tgz(73d50bdadf8bf7a0f9a38771600776ea))(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))(@deepseek-ai/dsh-timeout@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))':
     dependencies:
       '@deepseek-ai/cordis': 4.2.0(@deepseek-ai/cordis-plugin-include@1.2.0)(@deepseek-ai/cordis-plugin-loader@1.2.0)
       '@deepseek-ai/dsh-brand': 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)
       '@deepseek-ai/dsh-session': 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)))
-      '@deepseek-ai/dsh-session-persistence': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork1.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))(@deepseek-ai/dsh-timeout@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))
-      '@deepseek-ai/dsh-session-query': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork1.tgz(73d50bdadf8bf7a0f9a38771600776ea)
+      '@deepseek-ai/dsh-session-persistence': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork2.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))(@deepseek-ai/dsh-timeout@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))
+      '@deepseek-ai/dsh-session-query': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork2.tgz(73d50bdadf8bf7a0f9a38771600776ea)
       '@deepseek-ai/schemastery': 3.20.0
     optionalDependencies:
-      '@deepseek-ai/dsh-session-persistence-jsonl': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork1.tgz(c34ea9586cef9f519ab88de183ff3119)
+      '@deepseek-ai/dsh-session-persistence-jsonl': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-jsonl-0.3.0-rc.1-fork2.tgz(c34ea9586cef9f519ab88de183ff3119)
     transitivePeerDependencies:
       - '@deepseek-ai/dsh-timeout'
 
-  '@deepseek-ai/dsh-session-query@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork1.tgz(73d50bdadf8bf7a0f9a38771600776ea)':
+  '@deepseek-ai/dsh-session-query@https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-query-0.3.0-rc.1-fork2.tgz(73d50bdadf8bf7a0f9a38771600776ea)':
     dependencies:
       '@deepseek-ai/cordis': 4.2.0(@deepseek-ai/cordis-plugin-include@1.2.0)(@deepseek-ai/cordis-plugin-loader@1.2.0)
       '@deepseek-ai/dsh-llm': 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))
       '@deepseek-ai/dsh-session': 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)))
       '@deepseek-ai/dsh-session-data': 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))
       '@deepseek-ai/dsh-session-format-catalog': 0.3.0-rc.1(caf16312b938c1271e681cbc4b29e07b)
-      '@deepseek-ai/dsh-session-persistence': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork1.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))(@deepseek-ai/dsh-timeout@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))
+      '@deepseek-ai/dsh-session-persistence': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork8/deepseek-ai-dsh-session-persistence-0.3.0-rc.1-fork2.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))(@deepseek-ai/dsh-timeout@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))
       '@deepseek-ai/dsh-session-projection': 0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session-data@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)))))(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))
       '@deepseek-ai/dsh-session-store': https://github.com/TTTPOB/deepseek-harness/releases/download/daily-driver-v0.3.0-rc.1-fork1/deepseek-ai-dsh-session-store-0.3.0-rc.1-fork1.tgz(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))(@deepseek-ai/dsh-scope@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))(@deepseek-ai/dsh-session-data@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)))))(@deepseek-ai/dsh-session@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.1(@deepseek-ai/cordis@4.2.0))))
       '@deepseek-ai/dsh-session-title': 0.3.0-rc.1(39f1598d50f2bd735a0b08b4be946570)

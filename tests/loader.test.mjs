@@ -58,6 +58,9 @@ test('Loader starts a private profile socket, contributes a skill and injects Ba
   assert.deepEqual(JSON.parse(raw), { ...user, session_id: session.id })
   const viaCli = await bash('"$DSH_SESSION_CLI" events "session=$DSH_SESSION_ID" types=user/message')
   assert.deepEqual(JSON.parse(viaCli), { ...user, session_id: session.id })
+  const candidates = '"$DSH_SESSION_CLI" sessions fields=header modified_from=100'
+  assert.equal(JSON.parse(await bash(candidates + ' created_before=2')).header.id, session.id)
+  assert.equal(await bash(candidates + ' created_before=1'), '')
 
   const entry = [...ctx.loader.entries()].find(entry => entry.options.id === 'stream')
   await entry.update({ disabled: true })

@@ -61,7 +61,7 @@ function timeRange(params: URLSearchParams, lower: string, upper: string) {
   return { from, ...(before === Infinity ? {} : { to: before - 1 }) }
 }
 
-function matchesModification(item: SessionRecord & { modifiedAt?: number }, range: { from: number; to?: number }) {
+function matchesModification(item: SessionRecord, range: { from: number; to?: number }) {
   // An attached session can have unflushed activity even when its file is old.
   if (item.live) return true
   if (item.modifiedAt === undefined) {
