@@ -6,10 +6,7 @@ import { dirname, isAbsolute } from 'node:path'
 import { setImmediate, setTimeout as wait } from 'node:timers/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import { SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
-import type {
-  SessionEventSearchHit, SessionRecord, SessionResultFilter, SessionSearchCursor, SessionSearchPage,
-  SessionSearchExecContext, SessionEventSearchRequest,
-} from '@deepseek-ai/dsh-session-query'
+import type { SessionRecord, SessionResultFilter, SessionSearchCursor } from '@deepseek-ai/dsh-session-query'
 
 const NDJSON = 'application/x-ndjson; charset=utf-8'
 const PAGE_SIZE = 100
@@ -20,17 +17,11 @@ const DEFAULT_EXCLUSIONS = new Set(['request/header', 'system/message'])
 
 type Query = Context['sessionQuery']
 
-/** The paged provider also accepts session filters instead of a single event-search id. */
-interface PagedQuery {
-  pageSessions(request: { filters: SessionResultFilter[]; limit: number; cursor?: SessionSearchCursor }, signal: AbortSignal): Promise<SessionSearchPage<SessionRecord>>
-  searchEvents(request: SessionEventSearchRequest, exec: SessionSearchExecContext): Promise<SessionSearchPage<SessionEventSearchHit>>
-}
-
-function pagedQuery(query: Query): PagedQuery {
-  if (!('pageSessions' in query) || typeof query.pageSessions !== 'function') {
+function pagedQuery(query: Query): Query {
+  if (typeof query.pageSessions !== 'function') {
     throw new RequestError(503, 'SESSION_STREAM_QUERY_UNAVAILABLE', 'Session listing and cross-session event search require the paged SessionQuery provider')
   }
-  return query as Query & PagedQuery
+  return query
 }
 
 class RequestError extends Error {
@@ -215,8 +206,8 @@ async function* search(query: Query, params: URLSearchParams, signal: AbortSigna
       const request = { ...input, cursor }
       const exec = { signal: attemptSignal }
       return group === 'session'
-        ? query.searchSessions(time ? { ...request, eventFilters: time } : request, exec)
-        : pagedQuery(query).searchEvents(time ? { ...request, filters: time } : request, exec)
+        ? query.searchSessions({ ...request, eventFilters: time }, exec)
+        : pagedQuery(query).searchEvents({ ...request, filters: time }, exec)
     }, signal, deadline)
     for (const hit of page.items) {
       yield hit

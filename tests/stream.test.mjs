@@ -298,7 +298,8 @@ test('search waits on index warmup then streams ranked pages with exact provider
   const next = { header: { id: 'two' }, bestMatch: { seq: 0, snippet: 'the second ranked event' } }
   const socket = await serve(t, {
     async filterSessions([{ values }]) { return values.filter(id => id === 'one' || id === 'two').map(id => record(id)) },
-    async searchSessions({ query, sessionFilters, cursor }) {
+    async searchSessions({ query, sessionFilters, eventFilters, cursor }) {
+      assert.deepEqual(eventFilters, [{ kind: 'time', from: 10, to: 19 }])
       calls++
       assert.equal(query, '"connection refused" -obsolete')
       assert.deepEqual(sessionFilters, [{ kind: 'cwd', values: ['/one'] }, { kind: 'id', values: ['two', 'one'] }])
@@ -308,17 +309,18 @@ test('search waits on index warmup then streams ranked pages with exact provider
       return { items: [next], nextCursor: 'must-not-fetch' }
     },
     pageSessions() { throw new Error('event search must not list sessions') },
-    async searchEvents({ sessionFilters }) {
+    async searchEvents({ sessionFilters, filters }) {
+      assert.deepEqual(filters, [{ kind: 'time', from: 10, to: 19 }])
       assert.deepEqual(sessionFilters, [])
       return { items: [{ sessionId: 'two', session: record('two').header, seq: 4 }] }
     },
   })
-  const path = '/search?group=session&q=%22connection+refused%22+-obsolete&session=two&session=one&cwd=%2Fone&limit=2'
+  const path = '/search?group=session&q=%22connection+refused%22+-obsolete&session=two&session=one&cwd=%2Fone&limit=2&from_time=10&before_time=20'
   assert.deepEqual(await request(socket, path), { status: 200, completed: true, items: [ready, next] })
   assert.equal(calls, 3)
   assert.equal((await request(socket, path + '&session=unknown')).status, 404)
   assert.equal(calls, 3, 'unknown session IDs must not run an indexed search')
-  assert.equal((await request(socket, '/search?q=words&group=event')).items[0].sessionId, 'two')
+  assert.equal((await request(socket, '/search?q=words&group=event&from_time=10&before_time=20')).items[0].sessionId, 'two')
   for (const invalid of ['/search?q=words&group=other', '/search?q=%20&group=event', '/search?q=words&group=event&limit=0']) {
     assert.equal((await request(socket, invalid)).status, 400)
   }
