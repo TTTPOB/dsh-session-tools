@@ -35,6 +35,13 @@ try {
     '--config.verify-deps-before-run=false', ...args,
   ], { cwd, stdio: 'inherit' })
   pnpm(source, 'pack', '--pack-destination', root)
+  const tarball = join(root, `dsh-session-tools-${manifest.version}.tgz`)
+  const packedFiles = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' }).trim().split('\n')
+  assert.ok(packedFiles.includes('package/cordis.patch.yml'), 'tarball must include cordis.patch.yml')
+  const packedManifest = JSON.parse(execFileSync('tar', ['-xOf', tarball, 'package/package.json'], { encoding: 'utf8' }))
+  assert.equal(packedManifest.dsh?.bundle?.patch, './cordis.patch.yml')
+  const packedPatch = execFileSync('tar', ['-xOf', tarball, 'package/cordis.patch.yml'], { encoding: 'utf8' })
+  assert.match(packedPatch, /name:\s*dsh-session-tools/)
   pnpm(root, 'add',
     join(root, `dsh-session-tools-${manifest.version}.tgz`),
     ...Object.entries(manifest.peerDependencies).filter(([name]) => !forkNames.includes(name)).map(([name, version]) => `${name}@${version}`),

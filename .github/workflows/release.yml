@@ -59,4 +59,8 @@ jobs:
             exit 1
           fi
           version=$(node -p 'JSON.parse(require("fs").readFileSync("package.json")).version')
-          gh release create "$RELEASE_TAG" "dist/release/dsh-session-tools-$version.tgz" dist/release/SHA256SUMS --verify-tag --title "$RELEASE_TAG" --notes 'Read session metadata, indexed search results, raw events and lineage over a private Unix socket. The bundled session-stream skill replaces the seven plugin-specific session tools. Installation and Host activation require separate authorization.'
+          args=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" "dist/release/dsh-session-tools-$version.tgz" dist/release/SHA256SUMS --verify-tag "${args[@]}" --title "$RELEASE_TAG" --notes 'Read session metadata, indexed search results, raw events and lineage over a private Unix socket. The bundled session-stream skill replaces the seven plugin-specific session tools. Installation and Host activation require separate authorization.'

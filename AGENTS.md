@@ -1,6 +1,6 @@
 # dsh-session-tools 开发约定
 
-独立 Cordis consumer：通过 Unix socket 提供会话数据流，并贡献 Bash 用的 `session-stream` skill。不贡献 bundle，不替换 provider，不注册会话工具；消费方显式声明插件行。
+独立 Cordis consumer：通过 Unix socket 提供会话数据流，并贡献 Bash 用的 `session-stream` skill。提供默认 `dsh.bundle`（`cordis.patch.yml`），不替换 provider，不注册会话工具。
 
 ## 数据访问与传输
 

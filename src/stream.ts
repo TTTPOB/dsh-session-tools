@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import { chmodSync, lstatSync, mkdirSync, unlinkSync } from 'node:fs'
+import { chmodSync, lstatSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { connect } from 'node:net'
 import { dirname, isAbsolute } from 'node:path'
@@ -14,6 +14,7 @@ const EVENT_BATCH_SIZE = 256
 const SEARCH_WARMUP_MS = 120_000
 const SEARCH_RETRY_MS = 250
 const DEFAULT_EXCLUSIONS = new Set(['request/header', 'system/message'])
+const PACKAGE_VERSION = String(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version)
 
 type Query = Context['sessionQuery']
 
@@ -252,6 +253,7 @@ async function serve(request: IncomingMessage, response: ServerResponse, query: 
   response.once('close', () => controller.abort())
   const { signal } = controller
   response.setHeader('Content-Type', NDJSON)
+  response.setHeader('X-DSH-Session-Tools-Version', PACKAGE_VERSION)
   try {
     for await (const item of route(request, query, signal)) {
       signal.throwIfAborted()
@@ -305,10 +307,20 @@ export async function startSessionStream(socketPath: string, query: Query, priva
     unlinkSync(socketPath)
   }
   const server = createServer((request, response) => { void serve(request, response, query) })
-  const dispose = () => {
+  let closing: Promise<void> | undefined
+  const dispose = (): Promise<void> => {
+    if (closing) return closing
+    if (!server.listening) {
+      server.close()
+      server.closeAllConnections()
+      closing = Promise.resolve()
+      return closing
+    }
+    // Wait for close so the Unix socket is unlinked before a hot reinstall binds the same path.
+    closing = once(server, 'close').then(() => {})
     server.close()
     server.closeAllConnections()
-    // Node unlinks the bound Unix socket on close.
+    return closing
   }
   server.listen(socketPath)
   if (server.listening) {
@@ -316,7 +328,7 @@ export async function startSessionStream(socketPath: string, query: Query, priva
       // Unix bind is synchronous; set the mode before the event loop can serve any requests.
       chmodSync(socketPath, 0o600)
     } catch (error) {
-      dispose()
+      await dispose()
       throw error
     }
   }

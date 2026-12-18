@@ -4,7 +4,7 @@ DSH 的只读会话历史接口。Agent 在 Bash 中用随包的 `dsh-sessions` 
 
 ## 配置
 
-在已经安装本包的 profile 中显式声明插件行。本包不贡献 bundle，也不替换查询 provider。Host 须提供 `sessionQuery`、`profileContext`、`shellEnv` 和 `skills`；搜索使用支持多会话／全库事件检索的 Session Query 与 SQLite provider。
+在 profile 中安装并启用本包组合包（通过 `dsh.bundle.patch` 挂载 `cordis.patch.yml`），或在 patch 中显式声明插件行。本包不替换查询 provider。Host 须提供 `sessionQuery`、`profileContext`、`shellEnv` 和 `skills`；搜索使用支持多会话／全库事件检索的 Session Query 与 SQLite provider。
 构建依赖为 DSH `0.3.0-rc.1`。`/events` 通过观察点的只读 `SessionData.readEvents` 分批读取，读取期间追加的消息留待下次请求。`/sessions` 和 `group=event` 需要同基线的分页 Query fork；缺少该能力时返回 HTTP 503 和 `SESSION_STREAM_QUERY_UNAVAILABLE`，不扫描原始日志。
 
 ```yaml

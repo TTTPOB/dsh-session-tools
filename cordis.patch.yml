@@ -1,0 +1,4 @@
+# Load the session stream Unix socket, Bash environment variables, and bundled skill.
+- insert:
+    - id: session-tools
+      name: dsh-session-tools

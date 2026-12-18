@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { link, mkdtemp, rm, stat } from 'node:fs/promises'
+import { link, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { get } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,6 +33,8 @@ async function request(socketPath, path, method = 'GET') {
     completed = false
   }
   assert.match(response.headers['content-type'], /^application\/x-ndjson/)
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.equal(response.headers['x-dsh-session-tools-version'], pkg.version)
   if (body) assert.ok(body.endsWith('\n'))
   return { status: response.statusCode, completed, items: body.trimEnd().split('\n').filter(Boolean).map(line => JSON.parse(line)) }
 }
@@ -383,7 +385,8 @@ test('binding refuses a socket another server still accepts on and replaces a re
   // A hard link keeps the socket file after its server closes, leaving a path that refuses connections.
   const stalePath = join(dir, 'stale.sock')
   await link(socketPath, stalePath)
-  first.dispose()
+  await first.dispose()
+  await assert.rejects(stat(socketPath), { code: 'ENOENT' })
   const second = await startSessionStream(stalePath, query, true)
   t.after(second.dispose)
   await second.ready
